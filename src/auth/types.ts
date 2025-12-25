@@ -99,6 +99,7 @@ export interface AuthDatabaseAdapter {
     // User operations
     findUserByEmail(email: string): Promise<AuthUser | null>;
     findUserById(id: string): Promise<AuthUser | null>;
+    findUserWithPassword?(email: string): Promise<{ id: string; email: string; password: string } | null>;
     createUser(data: CreateUserData): Promise<AuthUser>;
     updateUserPassword(userId: string, hashedPassword: string): Promise<void>;
     checkUserExists(email: string): Promise<boolean>;

@@ -3,7 +3,7 @@
  * Facade for sending emails with driver abstraction
  */
 
-import { type MailDriver, type MailMessage, type MailResult, LogDriver, ResendDriver } from './drivers';
+import { type MailDriver, type MailMessage, type MailResult, LogDriver, ResendDriver, SmtpDriver, SesDriver } from './drivers';
 
 export type { MailDriver, MailMessage, MailResult };
 
@@ -33,6 +33,33 @@ export function configureMailFromEnv(): void {
         } else {
             mailDriver = new ResendDriver(apiKey, from);
         }
+    } else if (driver === 'smtp' || driver === 'mailhog') {
+        const host = process.env.MAIL_HOST || 'localhost';
+        const port = parseInt(process.env.MAIL_PORT || '1025', 10);
+        const from = process.env.MAIL_FROM_ADDRESS || 'noreply@example.com';
+
+        mailDriver = new SmtpDriver({
+            host,
+            port,
+            secure: process.env.MAIL_ENCRYPTION === 'tls',
+            auth: process.env.MAIL_USERNAME ? {
+                user: process.env.MAIL_USERNAME,
+                pass: process.env.MAIL_PASSWORD || '',
+            } : undefined,
+            from,
+        });
+    } else if (driver === 'ses' || driver === 'aws-ses') {
+        const region = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'us-east-1';
+        const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
+        const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
+        const from = process.env.MAIL_FROM_ADDRESS || 'noreply@example.com';
+
+        mailDriver = new SesDriver({
+            region,
+            accessKeyId,
+            secretAccessKey,
+            from,
+        });
     } else {
         mailDriver = new LogDriver();
     }
@@ -61,4 +88,4 @@ export const mail = {
     },
 };
 
-export { LogDriver, ResendDriver };
+export { LogDriver, ResendDriver, SmtpDriver, SesDriver };

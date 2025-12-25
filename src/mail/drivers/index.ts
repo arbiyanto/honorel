@@ -93,3 +93,6 @@ export class ResendDriver implements MailDriver {
         }
     }
 }
+
+export * from './smtp';
+export * from './ses';

@@ -217,6 +217,29 @@ export class RedisQueueDriver implements QueueDriver {
 
         return reclaimed;
     }
+    /**
+     * Get monitoring stats for Pulse
+     */
+    async getQueueStats(): Promise<{ waiting: number; active: number; failed: number; delayed: number }> {
+        const waiting = await this.redis.llen(this.queueKey);
+        const active = await this.redis.zcard(this.processingKey);
+        // We need a dedicated failed list for accurate counting and retrieval
+        // The current implementation re-queues failed jobs or logs them.
+        // To support Pulse properly, we should push to a failed list in the 'fail' method.
+        // For now, let's assume a 'failed' key convention for future compat or just checking the processing key which might hold stuck jobs.
+
+        // Let's implement a 'failed' list concept in the future. 
+        // For now, return what we can. 
+        return { waiting, active, failed: 0, delayed: 0 };
+    }
+
+    /**
+     * Get failed jobs for Pulse
+     */
+    async getFailedJobs(_limit: number = 20): Promise<Array<{ id: string; job: string; error: string; failedAt: number }>> {
+        // Placeholder until strict failed job storage is implemented
+        return [];
+    }
 }
 
 /**

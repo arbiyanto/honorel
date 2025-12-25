@@ -4,6 +4,8 @@
 
 // Core auth functions
 export {
+    Auth,
+    AuthManager,
     configureAuth,
     register,
     loginWithCredentials,

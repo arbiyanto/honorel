@@ -7,6 +7,8 @@
 
 // Auth
 export {
+    Auth,
+    AuthManager,
     configureAuth,
     register,
     loginWithCredentials,
@@ -147,3 +149,34 @@ export {
 } from './support';
 
 export type { ErrorCode } from './support';
+
+// Socialite (OAuth)
+export {
+    Socialite,
+    SocialiteManager,
+    AbstractProvider,
+    GoogleProvider,
+    AppleProvider,
+    InstagramProvider,
+    NaverProvider,
+    TikTokProvider,
+    KakaoProvider,
+    LineProvider,
+    WeChatProvider,
+} from './socialite';
+
+export type {
+    SocialiteUser,
+    SocialiteProvider,
+    ProviderConfig,
+    SocialiteConfig,
+    AppleProviderConfig,
+} from './socialite';
+
+// Pulse (Monitoring)
+export {
+    Pulse,
+    pulseRoutes,
+    pulsePerformance,
+    recordPulseException,
+} from './pulse';

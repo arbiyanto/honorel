@@ -1,13 +1,7 @@
 import { describe, test, expect, beforeEach } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import {
-    register,
-    loginWithCredentials,
-    logout,
-    validateSession,
-    createApiToken,
-    validateApiToken,
-    revokeApiToken
+    Auth
 } from '../src/auth';
 import { setupAuth } from './setup';
 import { users, teams } from './schema';
@@ -23,7 +17,7 @@ describe('AuthManager', () => {
 
     describe('register', () => {
         test('creates user with session token', async () => {
-            const result = await register('test@example.com', 'password123', 'Test User');
+            const result = await Auth.register('test@example.com', 'password123', 'Test User');
 
             expect(result.user.email).toBe('test@example.com');
             expect(result.user.name).toBe('Test User');
@@ -32,7 +26,7 @@ describe('AuthManager', () => {
         });
 
         test('creates personal team for user', async () => {
-            await register('team@example.com', 'password123', 'Team User');
+            await Auth.register('team@example.com', 'password123', 'Team User');
 
             // Check team was created by querying directly
             const userTeams = await db.select().from(teams);
@@ -41,22 +35,24 @@ describe('AuthManager', () => {
         });
 
         test('throws error for duplicate email', async () => {
-            await register('duplicate@example.com', 'password123');
+            await Auth.register('duplicate@example.com', 'password123');
 
-            await expect(register('duplicate@example.com', 'different')).rejects.toThrow('already');
+            await expect(Auth.register('duplicate@example.com', 'different')).rejects.toThrow('already');
         });
     });
 
     describe('login', () => {
         beforeEach(async () => {
-            await register('login@example.com', 'correct-password', 'Login User');
+            await Auth.register('login@example.com', 'correct-password', 'Login User');
         });
 
         test('returns session for valid credentials', async () => {
             // we need to fetch user first to get the hash (simulating app logic)
+            // Or use the new convenience login method if implemented, but keeping to legacy test logic first
+            // Actually, let's test the new Auth.login convenience method if possible, but test uses loginWithCredentials
             const user = await db.select().from(users).where(eq(users.email, 'login@example.com')).get();
 
-            const result = await loginWithCredentials('login@example.com', 'correct-password', user.password);
+            const result = await Auth.loginWithCredentials('login@example.com', 'correct-password', user.password);
 
             expect(result.user.email).toBe('login@example.com');
             expect(result.token).toBeDefined();
@@ -65,7 +61,7 @@ describe('AuthManager', () => {
         test('throws error for invalid password', async () => {
             const user = await db.select().from(users).where(eq(users.email, 'login@example.com')).get();
 
-            await expect(loginWithCredentials('login@example.com', 'wrong-password', user.password)).rejects.toThrow('Invalid');
+            await expect(Auth.loginWithCredentials('login@example.com', 'wrong-password', user.password)).rejects.toThrow('Invalid');
         });
 
         // Note: Non-existent user test is not applicable to loginWithCredentials directly 
@@ -76,25 +72,25 @@ describe('AuthManager', () => {
         let sessionToken: string;
 
         beforeEach(async () => {
-            const result = await register('session@example.com', 'password123');
+            const result = await Auth.register('session@example.com', 'password123');
             sessionToken = result.token;
         });
 
         test('validateSession returns user for valid session', async () => {
-            const user = await validateSession(sessionToken);
+            const user = await Auth.validateSession(sessionToken);
 
             expect(user).not.toBeNull();
             expect(user?.email).toBe('session@example.com');
         });
 
         test('validateSession returns null for invalid token', async () => {
-            const user = await validateSession('invalid-token');
+            const user = await Auth.validateSession('invalid-token');
             expect(user).toBeNull();
         });
 
         test('logout invalidates session', async () => {
-            await logout(sessionToken);
-            const user = await validateSession(sessionToken);
+            await Auth.logout(sessionToken);
+            const user = await Auth.validateSession(sessionToken);
             expect(user).toBeNull();
         });
     });
@@ -103,12 +99,12 @@ describe('AuthManager', () => {
         let userId: string;
 
         beforeEach(async () => {
-            const result = await register('token@example.com', 'password123');
+            const result = await Auth.register('token@example.com', 'password123');
             userId = result.user.id;
         });
 
         test('createApiToken returns token in id|token format', async () => {
-            const result = await createApiToken(userId, 'Test Token', ['read']);
+            const result = await Auth.createApiToken(userId, 'Test Token', ['read']);
 
             expect(result.tokenId).toBeDefined();
             expect(result.plainTextToken).toBeDefined();
@@ -116,9 +112,9 @@ describe('AuthManager', () => {
         });
 
         test('validateApiToken returns user for valid token', async () => {
-            const { plainTextToken } = await createApiToken(userId, 'Valid Token');
+            const { plainTextToken } = await Auth.createApiToken(userId, 'Valid Token');
 
-            const result = await validateApiToken(plainTextToken);
+            const result = await Auth.validateApiToken(plainTextToken);
 
             expect(result).not.toBeNull();
             expect(result?.user.id).toBe(userId);
@@ -126,16 +122,16 @@ describe('AuthManager', () => {
         });
 
         test('validateApiToken returns null for invalid token', async () => {
-            const result = await validateApiToken('invalid|token');
+            const result = await Auth.validateApiToken('invalid|token');
             expect(result).toBeNull();
         });
 
         test('revokeApiToken removes token', async () => {
-            const { tokenId, plainTextToken } = await createApiToken(userId, 'To Revoke');
+            const { tokenId, plainTextToken } = await Auth.createApiToken(userId, 'To Revoke');
 
-            await revokeApiToken(tokenId);
+            await Auth.revokeApiToken(tokenId);
 
-            const result = await validateApiToken(plainTextToken);
+            const result = await Auth.validateApiToken(plainTextToken);
             expect(result).toBeNull();
         });
     });

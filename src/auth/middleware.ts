@@ -6,7 +6,8 @@
 import { createMiddleware } from 'hono/factory';
 import { getCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
-import { validateSession, validateApiToken, type AuthUser } from './AuthManager';
+import { validateSession, validateApiToken } from './AuthManager';
+import type { AuthUser } from './types';
 
 // Extend Hono context with auth types
 declare module 'hono' {
