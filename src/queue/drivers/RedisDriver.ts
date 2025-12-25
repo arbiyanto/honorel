@@ -1,0 +1,234 @@
+/**
+ * Redis Queue Driver
+ * Uses Upstash Redis for serverless-friendly job queues
+ * Implements a reliable queue pattern with visibility timeout
+ */
+
+import { Redis } from '@upstash/redis';
+import type { QueueDriver, Job } from './index';
+
+interface RedisJob {
+    id: string;
+    type: string;
+    data: unknown;
+    attempts: number;
+    maxAttempts: number;
+    createdAt: number;
+    visibleAt: number;
+}
+
+export class RedisQueueDriver implements QueueDriver {
+    private redis: Redis;
+    private queueKey: string;
+    private processingKey: string;
+    private visibilityTimeout: number;
+
+    constructor(options: {
+        url: string;
+        token: string;
+        queueName?: string;
+        visibilityTimeoutMs?: number;
+    }) {
+        this.redis = new Redis({
+            url: options.url,
+            token: options.token,
+        });
+        const name = options.queueName || 'default';
+        this.queueKey = `queue:${name}`;
+        this.processingKey = `queue:${name}:processing`;
+        this.visibilityTimeout = options.visibilityTimeoutMs || 30000; // 30 seconds
+    }
+
+    async push<T>(job: { type: string; data: T; delay?: number }): Promise<string> {
+        const id = `job-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const now = Date.now();
+        const visibleAt = job.delay ? now + job.delay : now;
+
+        const redisJob: RedisJob = {
+            id,
+            type: job.type,
+            data: job.data,
+            attempts: 0,
+            maxAttempts: 3,
+            createdAt: now,
+            visibleAt,
+        };
+
+        // Add to sorted set with visibleAt as score
+        await this.redis.zadd(this.queueKey, {
+            score: visibleAt,
+            member: JSON.stringify(redisJob),
+        });
+
+        return id;
+    }
+
+    async pop(): Promise<Job | null> {
+        const now = Date.now();
+
+        // Get jobs that are visible (score <= now)
+        // Get jobs that are visible (score <= now)
+        const results = await this.redis.zrange<string[]>(
+            this.queueKey,
+            0,
+            now,
+            { byScore: true, offset: 0, count: 1 }
+        );
+
+        if (!results || results.length === 0) {
+            return null;
+        }
+
+        const jobStr = results[0];
+        const job: RedisJob = JSON.parse(jobStr);
+
+        // Remove from queue atomically
+        const removed = await this.redis.zrem(this.queueKey, jobStr);
+        if (removed === 0) {
+            // Another worker got it, try again
+            return this.pop();
+        }
+
+        // Increment attempts
+        job.attempts++;
+
+        // Add to processing set with visibility timeout
+        const processingJob = {
+            ...job,
+            visibleAt: now + this.visibilityTimeout,
+        };
+
+        await this.redis.zadd(this.processingKey, {
+            score: processingJob.visibleAt,
+            member: JSON.stringify(processingJob),
+        });
+
+        return {
+            id: job.id,
+            type: job.type,
+            data: job.data,
+            attempts: job.attempts,
+            maxAttempts: job.maxAttempts,
+            createdAt: new Date(job.createdAt),
+        };
+    }
+
+    async ack(jobId: string): Promise<void> {
+        // Remove from processing set
+        const members = await this.redis.zrange<string[]>(this.processingKey, 0, -1);
+        for (const member of members) {
+            const job = JSON.parse(member);
+            if (job.id === jobId) {
+                await this.redis.zrem(this.processingKey, member);
+                break;
+            }
+        }
+    }
+
+    async fail(jobId: string, error: Error): Promise<void> {
+        const members = await this.redis.zrange<string[]>(this.processingKey, 0, -1);
+
+        for (const member of members) {
+            const job: RedisJob = JSON.parse(member);
+            if (job.id === jobId) {
+                await this.redis.zrem(this.processingKey, member);
+
+                // If under max attempts, re-queue with backoff
+                if (job.attempts < job.maxAttempts) {
+                    const backoffMs = Math.pow(2, job.attempts) * 1000; // Exponential backoff
+                    job.visibleAt = Date.now() + backoffMs;
+
+                    await this.redis.zadd(this.queueKey, {
+                        score: job.visibleAt,
+                        member: JSON.stringify(job),
+                    });
+
+                    console.log(`[QUEUE] Job ${jobId} failed, retry #${job.attempts} in ${backoffMs}ms`);
+                } else {
+                    console.error(`[QUEUE] Job ${jobId} permanently failed after ${job.attempts} attempts:`, error.message);
+                }
+                break;
+            }
+        }
+    }
+
+    async retry(jobId: string): Promise<void> {
+        const members = await this.redis.zrange<string[]>(this.processingKey, 0, -1);
+
+        for (const member of members) {
+            const job: RedisJob = JSON.parse(member);
+            if (job.id === jobId) {
+                await this.redis.zrem(this.processingKey, member);
+                job.visibleAt = Date.now();
+
+                await this.redis.zadd(this.queueKey, {
+                    score: job.visibleAt,
+                    member: JSON.stringify(job),
+                });
+                break;
+            }
+        }
+    }
+
+    async size(): Promise<number> {
+        return this.redis.zcard(this.queueKey);
+    }
+
+    /**
+     * Get processing queue size
+     */
+    async processingSize(): Promise<number> {
+        return this.redis.zcard(this.processingKey);
+    }
+
+    /**
+     * Reclaim stale processing jobs
+     * Should be called periodically to handle crashed workers
+     */
+    async reclaimStaleJobs(): Promise<number> {
+        const now = Date.now();
+        const staleJobs = await this.redis.zrange<string[]>(
+            this.processingKey,
+            0,
+            now,
+            { byScore: true }
+        );
+
+        let reclaimed = 0;
+        for (const jobStr of staleJobs) {
+            const job: RedisJob = JSON.parse(jobStr);
+
+            // Remove from processing
+            await this.redis.zrem(this.processingKey, jobStr);
+
+            // Re-queue with immediate visibility
+            job.visibleAt = now;
+            await this.redis.zadd(this.queueKey, {
+                score: now,
+                member: JSON.stringify(job),
+            });
+
+            reclaimed++;
+        }
+
+        if (reclaimed > 0) {
+            console.log(`[QUEUE] Reclaimed ${reclaimed} stale jobs`);
+        }
+
+        return reclaimed;
+    }
+}
+
+/**
+ * Create Redis queue driver from environment variables
+ */
+export function createRedisQueue(queueName?: string): RedisQueueDriver {
+    const url = process.env.UPSTASH_REDIS_URL;
+    const token = process.env.UPSTASH_REDIS_TOKEN;
+
+    if (!url || !token) {
+        throw new Error('UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN must be set');
+    }
+
+    return new RedisQueueDriver({ url, token, queueName });
+}

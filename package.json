@@ -1,0 +1,53 @@
+{
+    "name": "honorel",
+    "version": "0.1.0",
+    "description": "Laravel/Symfony-inspired framework for Hono + Bun",
+    "type": "module",
+    "main": "src/index.ts",
+    "types": "src/index.ts",
+    "exports": {
+        ".": "./src/index.ts",
+        "./auth": "./src/auth/index.ts",
+        "./cache": "./src/cache/index.ts",
+        "./storage": "./src/storage/index.ts",
+        "./mail": "./src/mail/index.ts",
+        "./queue": "./src/queue/index.ts",
+        "./notifications": "./src/notifications/index.ts",
+        "./scheduler": "./src/scheduler/index.ts",
+        "./middleware": "./src/middleware/index.ts",
+        "./support": "./src/support/index.ts"
+    },
+    "scripts": {
+        "build": "tsc",
+        "dev": "tsc --watch",
+        "typecheck": "tsc --noEmit"
+    },
+    "peerDependencies": {
+        "hono": "^4.0.0"
+    },
+    "dependencies": {
+        "@hono/zod-validator": "^0.7.6",
+        "zod": "^4.2.1"
+    },
+    "optionalDependencies": {
+        "@aws-sdk/client-s3": "^3.0.0",
+        "@upstash/redis": "^1.0.0",
+        "drizzle-orm": "^0.45.1"
+    },
+    "devDependencies": {
+        "@types/bun": "latest",
+        "hono": "^4.11.1",
+        "typescript": "^5.0.0"
+    },
+    "keywords": [
+        "hono",
+        "bun",
+        "framework",
+        "laravel",
+        "auth",
+        "cache",
+        "queue",
+        "mail"
+    ],
+    "license": "MIT"
+}

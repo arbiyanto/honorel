@@ -1,0 +1,64 @@
+/**
+ * Mail Manager
+ * Facade for sending emails with driver abstraction
+ */
+
+import { type MailDriver, type MailMessage, type MailResult, LogDriver, ResendDriver } from './drivers';
+
+export type { MailDriver, MailMessage, MailResult };
+
+// Default mail driver
+let mailDriver: MailDriver = new LogDriver();
+
+/**
+ * Set the mail driver
+ */
+export function setMailDriver(driver: MailDriver): void {
+    mailDriver = driver;
+}
+
+/**
+ * Configure mail from environment
+ */
+export function configureMailFromEnv(): void {
+    const driver = process.env.MAIL_DRIVER || 'log';
+
+    if (driver === 'resend') {
+        const apiKey = process.env.RESEND_API_KEY;
+        const from = process.env.MAIL_FROM_ADDRESS || 'onboarding@resend.dev';
+
+        if (!apiKey) {
+            console.warn('RESEND_API_KEY not set, falling back to log driver');
+            mailDriver = new LogDriver();
+        } else {
+            mailDriver = new ResendDriver(apiKey, from);
+        }
+    } else {
+        mailDriver = new LogDriver();
+    }
+}
+
+/**
+ * Mail facade
+ */
+export const mail = {
+    async send(message: MailMessage): Promise<MailResult> {
+        return mailDriver.send(message);
+    },
+
+    /**
+     * Send a simple text email
+     */
+    async sendText(to: string, subject: string, text: string): Promise<MailResult> {
+        return mailDriver.send({ to, subject, text });
+    },
+
+    /**
+     * Send an HTML email
+     */
+    async sendHtml(to: string, subject: string, html: string): Promise<MailResult> {
+        return mailDriver.send({ to, subject, html });
+    },
+};
+
+export { LogDriver, ResendDriver };
