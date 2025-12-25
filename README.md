@@ -1,6 +1,6 @@
-# Honorel
+# Honorel (AI Generated)
 
-A Laravel/Symfony-inspired framework for Hono + Bun.
+A Laravel/Symfony-inspired framework for Hono + Bun for personal use.
 
 ## Features
 
