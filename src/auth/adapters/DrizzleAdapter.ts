@@ -25,8 +25,8 @@ type DrizzleTable = {
 };
 
 type DrizzleDB = {
-    select: () => { from: (table: DrizzleTable) => { where: (condition: unknown) => { get: () => Promise<unknown> } } };
-    insert: (table: DrizzleTable) => { values: (data: unknown) => { returning: () => { get: () => Promise<unknown> }; onConflictDoUpdate: (config: unknown) => Promise<unknown> } };
+    select: () => { from: (table: DrizzleTable) => { where: (condition: unknown) => Promise<unknown[]> } };
+    insert: (table: DrizzleTable) => { values: (data: unknown) => { returning: () => Promise<unknown[]>; onConflictDoUpdate: (config: unknown) => Promise<unknown> } };
     update: (table: DrizzleTable) => { set: (data: unknown) => { where: (condition: unknown) => Promise<unknown> } };
     delete: (table: DrizzleTable) => { where: (condition: unknown) => Promise<unknown> };
 };
@@ -57,24 +57,42 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
 
     // User operations
     async findUserByEmail(email: string): Promise<AuthUser | null> {
-        const result = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.email, email)) as any).get();
-        return result || null;
+        const [result] = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.email, email)) as Promise<any[]>);
+        if (!result) return null;
+        
+        // Strip password
+        const { password, ...user } = result;
+        return user as AuthUser;
     }
 
     async findUserById(id: string): Promise<AuthUser | null> {
-        const result = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.id, id)) as any).get();
-        return result || null;
+        const [result] = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.id, id)) as Promise<any[]>);
+        if (!result) return null;
+
+        // Strip password
+        const { password, ...user } = result;
+        return user as AuthUser;
+    }
+
+    async findUserWithPassword(email: string): Promise<{ id: string; email: string; password: string } | null> {
+        const [result] = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.email, email)) as Promise<any[]>);
+        if (!result) return null;
+        return {
+            id: result.id,
+            email: result.email,
+            password: result.password,
+        };
     }
 
     async createUser(data: CreateUserData): Promise<AuthUser> {
-        const result = await (this.db.insert(this.schema.users).values({
+        const [result] = await (this.db.insert(this.schema.users).values({
             id: data.id,
             email: data.email,
             password: data.password,
             name: data.name,
             createdAt: new Date(),
             updatedAt: new Date(),
-        }) as any).returning().get();
+        }) as any).returning();
 
         return result;
     }
@@ -86,7 +104,7 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
     }
 
     async checkUserExists(email: string): Promise<boolean> {
-        const result = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.email, email)) as any).get();
+        const [result] = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.email, email)) as Promise<any[]>);
         return !!result;
     }
 
@@ -105,7 +123,7 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
     }
 
     async findSessionByTokenHash(tokenHash: string): Promise<SessionRecord | null> {
-        const result = await (this.db.select().from(this.schema.sessions).where(eq(this.schema.sessions.tokenHash, tokenHash)) as any).get();
+        const [result] = await (this.db.select().from(this.schema.sessions).where(eq(this.schema.sessions.tokenHash, tokenHash)) as Promise<any[]>);
         if (!result) return null;
 
         return {
@@ -143,8 +161,8 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
     }
 
     async findApiToken(tokenId: string, tokenHash: string): Promise<ApiTokenRecord | null> {
-        const result = await (this.db.select().from(this.schema.apiTokens)
-            .where(and(eq(this.schema.apiTokens.id, tokenId), eq(this.schema.apiTokens.tokenHash, tokenHash))) as any).get();
+        const [result] = await (this.db.select().from(this.schema.apiTokens)
+            .where(and(eq(this.schema.apiTokens.id, tokenId), eq(this.schema.apiTokens.tokenHash, tokenHash))) as Promise<any[]>);
 
         return result || null;
     }
@@ -178,8 +196,8 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
     }
 
     async findPasswordReset(email: string, tokenHash: string): Promise<PasswordResetRecord | null> {
-        const result = await (this.db.select().from(this.schema.passwordResets)
-            .where(and(eq(this.schema.passwordResets.email, email), eq(this.schema.passwordResets.tokenHash, tokenHash))) as any).get();
+        const [result] = await (this.db.select().from(this.schema.passwordResets)
+            .where(and(eq(this.schema.passwordResets.email, email), eq(this.schema.passwordResets.tokenHash, tokenHash))) as Promise<any[]>);
         return result || null;
     }
 
@@ -202,8 +220,8 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
     }
 
     async findEmailVerification(email: string, tokenHash: string): Promise<{ email: string } | null> {
-        const result = await (this.db.select().from(this.schema.emailVerifications)
-            .where(and(eq(this.schema.emailVerifications.email, email), eq(this.schema.emailVerifications.tokenHash, tokenHash))) as any).get();
+        const [result] = await (this.db.select().from(this.schema.emailVerifications)
+            .where(and(eq(this.schema.emailVerifications.email, email), eq(this.schema.emailVerifications.tokenHash, tokenHash))) as Promise<any[]>);
         return result || null;
     }
 
