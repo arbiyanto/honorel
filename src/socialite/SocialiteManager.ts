@@ -5,6 +5,7 @@
 
 import type { SocialiteConfig, SocialiteProvider } from './types';
 import { GoogleProvider } from './providers/GoogleProvider';
+import { LinkedInProvider } from './providers/LinkedInProvider';
 import { InstagramProvider } from './providers/InstagramProvider';
 import { NaverProvider } from './providers/NaverProvider';
 import { TikTokProvider } from './providers/TikTokProvider';
@@ -13,11 +14,12 @@ import { LineProvider } from './providers/LineProvider';
 import { WeChatProvider } from './providers/WeChatProvider';
 import { AppleProvider } from './providers/AppleProvider';
 
-type ProviderName = 'google' | 'instagram' | 'naver' | 'tiktok' | 'kakao' | 'line' | 'wechat' | 'apple';
+type ProviderName = 'google' | 'linkedin' | 'instagram' | 'naver' | 'tiktok' | 'kakao' | 'line' | 'wechat' | 'apple';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const providerMap: Record<ProviderName, new (config: any) => SocialiteProvider> = {
     google: GoogleProvider,
+    linkedin: LinkedInProvider,
     instagram: InstagramProvider,
     naver: NaverProvider,
     tiktok: TikTokProvider,

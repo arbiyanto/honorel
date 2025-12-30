@@ -3,6 +3,7 @@
  */
 
 export { GoogleProvider } from './GoogleProvider';
+export { LinkedInProvider } from './LinkedInProvider';
 export { InstagramProvider } from './InstagramProvider';
 export { NaverProvider } from './NaverProvider';
 export { TikTokProvider } from './TikTokProvider';

@@ -57,26 +57,26 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
 
     // User operations
     async findUserByEmail(email: string): Promise<AuthUser | null> {
-        const result = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.email, email)) as any).get();
-        return result || null;
+        const rows = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.email, email)) as any);
+        return rows?.[0] || null;
     }
 
     async findUserById(id: string): Promise<AuthUser | null> {
-        const result = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.id, id)) as any).get();
-        return result || null;
+        const rows = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.id, id)) as any);
+        return rows?.[0] || null;
     }
 
     async createUser(data: CreateUserData): Promise<AuthUser> {
-        const result = await (this.db.insert(this.schema.users).values({
+        const rows = await (this.db.insert(this.schema.users).values({
             id: data.id,
             email: data.email,
             password: data.password,
             name: data.name,
             createdAt: new Date(),
             updatedAt: new Date(),
-        }) as any).returning().get();
+        }) as any).returning();
 
-        return result;
+        return rows[0];
     }
 
     async updateUserPassword(userId: string, hashedPassword: string): Promise<void> {
@@ -86,8 +86,8 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
     }
 
     async checkUserExists(email: string): Promise<boolean> {
-        const result = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.email, email)) as any).get();
-        return !!result;
+        const rows = await (this.db.select().from(this.schema.users).where(eq(this.schema.users.email, email)) as any);
+        return !!rows?.[0];
     }
 
     // Session operations
@@ -105,7 +105,8 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
     }
 
     async findSessionByTokenHash(tokenHash: string): Promise<SessionRecord | null> {
-        const result = await (this.db.select().from(this.schema.sessions).where(eq(this.schema.sessions.tokenHash, tokenHash)) as any).get();
+        const rows = await (this.db.select().from(this.schema.sessions).where(eq(this.schema.sessions.tokenHash, tokenHash)) as any);
+        const result = rows?.[0];
         if (!result) return null;
 
         return {
@@ -143,10 +144,10 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
     }
 
     async findApiToken(tokenId: string, tokenHash: string): Promise<ApiTokenRecord | null> {
-        const result = await (this.db.select().from(this.schema.apiTokens)
-            .where(and(eq(this.schema.apiTokens.id, tokenId), eq(this.schema.apiTokens.tokenHash, tokenHash))) as any).get();
+        const rows = await (this.db.select().from(this.schema.apiTokens)
+            .where(and(eq(this.schema.apiTokens.id, tokenId), eq(this.schema.apiTokens.tokenHash, tokenHash))) as any);
 
-        return result || null;
+        return rows?.[0] || null;
     }
 
     async updateApiTokenLastUsed(tokenId: string): Promise<void> {
@@ -178,9 +179,9 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
     }
 
     async findPasswordReset(email: string, tokenHash: string): Promise<PasswordResetRecord | null> {
-        const result = await (this.db.select().from(this.schema.passwordResets)
-            .where(and(eq(this.schema.passwordResets.email, email), eq(this.schema.passwordResets.tokenHash, tokenHash))) as any).get();
-        return result || null;
+        const rows = await (this.db.select().from(this.schema.passwordResets)
+            .where(and(eq(this.schema.passwordResets.email, email), eq(this.schema.passwordResets.tokenHash, tokenHash))) as any);
+        return rows?.[0] || null;
     }
 
     async deletePasswordReset(email: string): Promise<void> {
@@ -202,9 +203,9 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
     }
 
     async findEmailVerification(email: string, tokenHash: string): Promise<{ email: string } | null> {
-        const result = await (this.db.select().from(this.schema.emailVerifications)
-            .where(and(eq(this.schema.emailVerifications.email, email), eq(this.schema.emailVerifications.tokenHash, tokenHash))) as any).get();
-        return result || null;
+        const rows = await (this.db.select().from(this.schema.emailVerifications)
+            .where(and(eq(this.schema.emailVerifications.email, email), eq(this.schema.emailVerifications.tokenHash, tokenHash))) as any);
+        return rows?.[0] || null;
     }
 
     async deleteEmailVerification(email: string): Promise<void> {
