@@ -135,6 +135,9 @@ export {
     logger,
 } from './middleware';
 
+// Throttle (Rate Limiting)
+export { throttle, clearRateLimit, getRateLimitStatus } from './middleware/throttle';
+
 export type { LogLevel } from './middleware';
 
 // Support utilities
@@ -180,3 +183,5 @@ export {
     pulsePerformance,
     recordPulseException,
 } from './pulse';
+// Database
+export { BaseModel } from './database';

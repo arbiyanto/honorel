@@ -12,6 +12,8 @@ export interface AuthUser {
     name: string | null;
     emailVerifiedAt: Date | null;
     createdAt: Date | null;
+    activeCompanyId?: string | null;
+    [key: string]: any;
 }
 
 /**
@@ -43,6 +45,8 @@ export interface CreateUserData {
     email: string;
     password: string;
     name: string | null;
+    activeCompanyId?: string | null;
+    [key: string]: any;
 }
 
 export interface CreateSessionData {
