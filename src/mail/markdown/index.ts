@@ -10,6 +10,17 @@ export interface MarkdownOptions {
     baseUrl?: string;
 }
 
+const escapeHtmlEntities = (text: string): string => {
+    const escapes: Record<string, string> = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+    };
+    return text.replace(/[&<>"']/g, char => escapes[char]);
+};
+
 /**
  * Simple markdown to HTML parser for email content
  * Supports: headings, bold, italic, links, lists, code, blockquotes
@@ -49,12 +60,7 @@ export class Markdown {
     }
 
     private escapeHtml(text: string): string {
-        const escapes: Record<string, string> = {
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-        };
-        return text.replace(/[&<>]/g, char => escapes[char] || char);
+        return escapeHtmlEntities(text);
     }
 
     private processHeadings(html: string): string {
@@ -199,20 +205,19 @@ export class Markdown {
  * Create markdown content for emails
  */
 export function markdown(template: string, data?: Record<string, any>): string {
-    // First interpolate data
-    let content = template;
-    if (data) {
-        content = content.replace(/\{\{(\w+(?:\.\w+)*)\}\}/g, (_, path: string) => {
-            const keys = path.split('.');
-            let value: any = data;
-            for (const key of keys) {
-                if (value == null) return '';
-                value = value[key];
-            }
-            return value != null ? String(value) : '';
-        });
+    const html = Markdown.render(template);
+
+    if (!data) {
+        return html;
     }
 
-    // Then convert markdown to HTML
-    return Markdown.render(content);
+    return html.replace(/\{\{(\w+(?:\.\w+)*)\}\}/g, (_, path: string) => {
+        const keys = path.split('.');
+        let value: any = data;
+        for (const key of keys) {
+            if (value == null) return '';
+            value = value[key];
+        }
+        return value != null ? escapeHtmlEntities(String(value)) : '';
+    });
 }
