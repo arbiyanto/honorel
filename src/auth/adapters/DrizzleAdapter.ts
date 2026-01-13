@@ -76,7 +76,12 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
             updatedAt: new Date(),
         }) as any).returning();
 
-        return rows[0];
+        const user = rows?.[0] as AuthUser | undefined;
+        if (!user) {
+            throw new Error('Failed to create user: no rows returned from insert operation');
+        }
+
+        return user;
     }
 
     async updateUserPassword(userId: string, hashedPassword: string): Promise<void> {
