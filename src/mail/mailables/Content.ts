@@ -64,8 +64,22 @@ export class Content {
         const { markdown } = require('../markdown');
         const html = markdown(markdownContent, data);
         
-        // Also create plain text version by stripping markdown
-        const text = markdownContent
+        // First interpolate the markdown content with data
+        let interpolatedMarkdown = markdownContent;
+        if (data) {
+            interpolatedMarkdown = interpolatedMarkdown.replace(/\{\{(\w+(?:\.\w+)*)\}\}/g, (_, path: string) => {
+                const keys = path.split('.');
+                let value: any = data;
+                for (const key of keys) {
+                    if (value == null) return '';
+                    value = value[key];
+                }
+                return value != null ? String(value) : '';
+            });
+        }
+        
+        // Create plain text version by stripping markdown from interpolated content
+        const text = interpolatedMarkdown
             .replace(/\*\*(.+?)\*\*/g, '$1')  // Remove bold
             .replace(/__(.+?)__/g, '$1')
             .replace(/\*(.+?)\*/g, '$1')       // Remove italic
