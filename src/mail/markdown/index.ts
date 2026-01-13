@@ -18,7 +18,7 @@ const escapeHtmlEntities = (text: string): string => {
         '"': '&quot;',
         "'": '&#39;',
     };
-    return text.replace(/[&<>"']/g, char => escapes[char] || char);
+    return text.replace(/[&<>"']/g, char => escapes[char]);
 };
 
 /**
