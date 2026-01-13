@@ -10,6 +10,17 @@ export interface MarkdownOptions {
     baseUrl?: string;
 }
 
+const escapeHtmlEntities = (text: string): string => {
+    const escapes: Record<string, string> = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+    };
+    return text.replace(/[&<>"']/g, char => escapes[char] || char);
+};
+
 /**
  * Simple markdown to HTML parser for email content
  * Supports: headings, bold, italic, links, lists, code, blockquotes
@@ -49,12 +60,7 @@ export class Markdown {
     }
 
     private escapeHtml(text: string): string {
-        const escapes: Record<string, string> = {
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-        };
-        return text.replace(/[&<>]/g, char => escapes[char] || char);
+        return escapeHtmlEntities(text);
     }
 
     private processHeadings(html: string): string {
@@ -163,17 +169,6 @@ export function markdown(template: string, data?: Record<string, any>): string {
         return html;
     }
 
-    const escapeHtml = (text: string): string => {
-        const escapes: Record<string, string> = {
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;',
-        };
-        return text.replace(/[&<>"']/g, char => escapes[char] || char);
-    };
-
     return html.replace(/\{\{(\w+(?:\.\w+)*)\}\}/g, (_, path: string) => {
         const keys = path.split('.');
         let value: any = data;
@@ -181,6 +176,6 @@ export function markdown(template: string, data?: Record<string, any>): string {
             if (value == null) return '';
             value = value[key];
         }
-        return value != null ? escapeHtml(String(value)) : '';
+        return value != null ? escapeHtmlEntities(String(value)) : '';
     });
 }
