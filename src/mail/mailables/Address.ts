@@ -51,7 +51,7 @@ export class Address {
     private needsQuoting(name: string): boolean {
         // RFC 5322 specials that require quoting: ( ) < > [ ] : ; @ \ , . "
         // Also quote if there are leading/trailing spaces or multiple consecutive spaces
-        const specialChars = /[()<>\[\]:;@\\,."]/;
+        const specialChars = /[()<>\[\]:;@\\,\\.\"]/;
         return specialChars.test(name) || name !== name.trim() || /\s{2,}/.test(name);
     }
 
