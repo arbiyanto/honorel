@@ -102,19 +102,24 @@ export class Markdown {
     }
 
     /**
-     * Check if a URL has a safe protocol (http, https, mailto, or relative URL)
+     * Check if a URL has a safe protocol (http, https, mailto, tel, or relative URL)
      */
     private isSafeUrl(url: string): boolean {
         const trimmedUrl = url.trim().toLowerCase();
         
-        // Allow relative URLs (starting with / or no protocol)
-        if (trimmedUrl.startsWith('/') || !trimmedUrl.includes(':')) {
+        // Allow safe protocols explicitly
+        const safeProtocols = ['http:', 'https:', 'mailto:', 'tel:'];
+        if (safeProtocols.some(protocol => trimmedUrl.startsWith(protocol))) {
             return true;
         }
         
-        // Allow safe protocols
-        const safeProtocols = ['http:', 'https:', 'mailto:'];
-        return safeProtocols.some(protocol => trimmedUrl.startsWith(protocol));
+        // Allow relative URLs (starting with / or #, or path-like without protocol)
+        // Must start with a safe character: letter, digit, /, #, or .
+        if (/^[a-z0-9\/#.]/.test(trimmedUrl) && !trimmedUrl.includes(':')) {
+            return true;
+        }
+        
+        return false;
     }
 
     /**

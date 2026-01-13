@@ -65,6 +65,13 @@ describe('Markdown Link Security', () => {
         expect(result).toContain('href="mailto:user@example.com"');
     });
 
+    test('allows tel: protocol URLs', () => {
+        const md = new Markdown({ styled: false });
+        const result = md.toHtml('[call](tel:+1234567890)');
+        
+        expect(result).toContain('href="tel:+1234567890"');
+    });
+
     test('allows relative URLs starting with /', () => {
         const md = new Markdown({ styled: false });
         const result = md.toHtml('[page](/about)');
@@ -72,11 +79,27 @@ describe('Markdown Link Security', () => {
         expect(result).toContain('href="/about"');
     });
 
+    test('allows relative URLs starting with #', () => {
+        const md = new Markdown({ styled: false });
+        const result = md.toHtml('[section](#section)');
+        
+        expect(result).toContain('href="#section"');
+    });
+
     test('allows relative URLs without protocol', () => {
         const md = new Markdown({ styled: false });
         const result = md.toHtml('[page](about.html)');
         
         expect(result).toContain('href="about.html"');
+    });
+
+    test('blocks URLs with dangerous-looking relative paths', () => {
+        const md = new Markdown({ styled: false });
+        // URL starting with a special character that might be crafted to exploit
+        const result = md.toHtml('[click]( javascript:alert(1))');
+        
+        // Should be blocked because after trimming, it starts with 'javascript:'
+        expect(result).not.toContain('javascript:');
     });
 
     test('escapes quotes in URLs to prevent attribute breakout', () => {
