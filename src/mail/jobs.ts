@@ -27,18 +27,15 @@ class QueuedMailable extends Mailable {
     }
 
     envelope(): Envelope {
-        // Reconstruct envelope from the built message
-        const toAddresses = Array.isArray(this.builtMessage.to)
-            ? this.builtMessage.to
-            : [this.builtMessage.to];
-        
-        // Normalize cc and bcc to arrays
-        const ccAddresses = this.builtMessage.cc
-            ? (Array.isArray(this.builtMessage.cc) ? this.builtMessage.cc : [this.builtMessage.cc])
-            : undefined;
-        const bccAddresses = this.builtMessage.bcc
-            ? (Array.isArray(this.builtMessage.bcc) ? this.builtMessage.bcc : [this.builtMessage.bcc])
-            : undefined;
+        // Helper to normalize string or array to array
+        const normalizeToArray = (value: string | string[] | undefined): string[] | undefined => {
+            if (!value) return undefined;
+            return Array.isArray(value) ? value : [value];
+        };
+
+        const toAddresses = normalizeToArray(this.builtMessage.to) || [];
+        const ccAddresses = normalizeToArray(this.builtMessage.cc);
+        const bccAddresses = normalizeToArray(this.builtMessage.bcc);
         
         return new Envelope({
             subject: this.builtMessage.subject || '',
