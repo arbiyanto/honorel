@@ -501,12 +501,18 @@ describe('Attachment', () => {
             const testPath = '/tmp/test-attachment.txt';
             await Bun.write(testPath, 'Test content');
 
-            const attachment = Attachment.fromPath(testPath);
-            const resolved = await attachment.resolve();
+            try {
+                const attachment = Attachment.fromPath(testPath);
+                const resolved = await attachment.resolve();
 
-            expect(resolved.filename).toBe('test-attachment.txt');
-            expect(resolved.content.toString()).toBe('Test content');
-            expect(resolved.contentType).toBe('text/plain');
+                expect(resolved.filename).toBe('test-attachment.txt');
+                expect(resolved.content.toString()).toBe('Test content');
+                expect(resolved.contentType).toBe('text/plain');
+            } finally {
+                // Clean up temporary file
+                const fs = await import('fs/promises');
+                await fs.unlink(testPath).catch(() => {});
+            }
         });
     });
 
@@ -1138,18 +1144,21 @@ describe('MailEventEmitter', () => {
             let errorLogged = false;
             console.error = () => { errorLogged = true; };
 
-            emitter.onSent(() => { throw new Error('Test error'); });
+            try {
+                emitter.onSent(() => { throw new Error('Test error'); });
 
-            const mailable = new TestMailable('to@ex.com', 'T', '<p>Hi</p>');
-            // Should not throw
-            emitter.emitSent({ 
-                mailable, 
-                message: { to: 'to@ex.com', subject: 'T' }, 
-                result: { success: true, messageId: 'test-id' } 
-            });
+                const mailable = new TestMailable('to@ex.com', 'T', '<p>Hi</p>');
+                // Should not throw
+                emitter.emitSent({ 
+                    mailable, 
+                    message: { to: 'to@ex.com', subject: 'T' }, 
+                    result: { success: true, messageId: 'test-id' } 
+                });
 
-            expect(errorLogged).toBe(true);
-            console.error = originalError;
+                expect(errorLogged).toBe(true);
+            } finally {
+                console.error = originalError;
+            }
         });
     });
 
