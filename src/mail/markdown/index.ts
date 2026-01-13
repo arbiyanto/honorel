@@ -85,11 +85,53 @@ export class Markdown {
     private processLinks(html: string): string {
         // [text](url)
         return html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, url) => {
+            // Validate URL has a safe protocol
+            if (!this.isSafeUrl(url)) {
+                // Return just the text without the link for unsafe URLs
+                return text;
+            }
+            
             const href = this.options.baseUrl && !url.startsWith('http') 
                 ? `${this.options.baseUrl}${url}` 
                 : url;
-            return `<a href="${href}" style="color: #14b8a6; text-decoration: none;">${text}</a>`;
+            
+            // Escape URL for safe use in HTML attributes
+            const safeHref = this.escapeHtmlAttribute(href);
+            return `<a href="${safeHref}" style="color: #14b8a6; text-decoration: none;">${text}</a>`;
         });
+    }
+
+    /**
+     * Check if a URL has a safe protocol (http, https, mailto, tel, or relative URL)
+     */
+    private isSafeUrl(url: string): boolean {
+        const trimmedUrl = url.trim().toLowerCase();
+        
+        // Allow safe protocols explicitly
+        const safeProtocols = ['http:', 'https:', 'mailto:', 'tel:'];
+        if (safeProtocols.some(protocol => trimmedUrl.startsWith(protocol))) {
+            return true;
+        }
+        
+        // Allow relative URLs (starting with / or #, or path-like without protocol)
+        // Must start with a safe character: letter, digit, /, #, or .
+        if (/^[a-z0-9\/#.]/.test(trimmedUrl) && !trimmedUrl.includes(':')) {
+            return true;
+        }
+        
+        return false;
+    }
+
+    /**
+     * Escape string for safe use in HTML attributes
+     */
+    private escapeHtmlAttribute(value: string): string {
+        return value
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#x27;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
     }
 
     private processLists(html: string): string {
