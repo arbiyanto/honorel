@@ -39,11 +39,33 @@ export class Address {
      */
     toString(): string {
         if (this.name) {
-            // Escape quotes in name
-            const escapedName = this.name.replace(/"/g, '\\"');
-            return `"${escapedName}" <${this.email}>`;
+            return this.formatWithName(this.name, this.email);
         }
         return this.email;
+    }
+
+    /**
+     * Check if a name requires quoting per RFC 5322
+     * Names with special characters need to be quoted
+     */
+    private needsQuoting(name: string): boolean {
+        // RFC 5322 specials that require quoting: ( ) < > [ ] : ; @ \ , . "
+        // Also quote if there are leading/trailing spaces or multiple consecutive spaces
+        const specialChars = /[()<>\[\]:;@\\,.\"]/;
+        return specialChars.test(name) || name !== name.trim() || /\s{2,}/.test(name);
+    }
+
+    /**
+     * Format name with email per RFC 5322
+     */
+    private formatWithName(name: string, email: string): string {
+        if (this.needsQuoting(name)) {
+            // Escape backslashes first, then quotes
+            const escapedName = name.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+            return `"${escapedName}" <${email}>`;
+        }
+        // Simple name without special characters doesn't need quotes
+        return `${name} <${email}>`;
     }
 
     /**

@@ -63,36 +63,52 @@ export class PendingMail {
      * Build message from mailable with pending recipients
      */
     private async buildMessage(mailable: Mailable): Promise<MailMessage> {
-        // Apply pending recipients to mailable
-        if (this.toAddresses.length > 0) {
-            mailable.to(this.toAddresses);
-        }
-        if (this.ccAddresses.length > 0) {
-            mailable.cc(this.ccAddresses);
-        }
-        if (this.bccAddresses.length > 0) {
-            mailable.bcc(this.bccAddresses);
-        }
-        if (this.localeValue) {
-            mailable.withLocale(this.localeValue);
-        }
-
-        // Build the message
-        const built = await mailable.build();
-        
-        // Convert to MailMessage format
-        const message: MailMessage = {
-            to: Array.isArray(built.to) ? built.to : [built.to].filter(Boolean) as string[],
-            from: built.from,
-            subject: built.subject,
-            html: built.html,
-            text: built.text,
-            replyTo: built.replyTo,
-            cc: built.cc,
-            bcc: built.bcc,
+        // Save original state to prevent mutation (clone arrays to avoid reference issues)
+        const originalState = {
+            additionalTo: [...(mailable as any).additionalTo],
+            additionalCc: [...(mailable as any).additionalCc],
+            additionalBcc: [...(mailable as any).additionalBcc],
+            locale: (mailable as any).locale,
         };
 
-        return message;
+        try {
+            // Apply pending recipients to mailable
+            if (this.toAddresses.length > 0) {
+                mailable.to(this.toAddresses);
+            }
+            if (this.ccAddresses.length > 0) {
+                mailable.cc(this.ccAddresses);
+            }
+            if (this.bccAddresses.length > 0) {
+                mailable.bcc(this.bccAddresses);
+            }
+            if (this.localeValue) {
+                mailable.withLocale(this.localeValue);
+            }
+
+            // Build the message
+            const built = await mailable.build();
+            
+            // Convert to MailMessage format
+            const message: MailMessage = {
+                to: Array.isArray(built.to) ? built.to : [built.to].filter(Boolean) as string[],
+                from: built.from,
+                subject: built.subject,
+                html: built.html,
+                text: built.text,
+                replyTo: built.replyTo,
+                cc: built.cc,
+                bcc: built.bcc,
+            };
+
+            return message;
+        } finally {
+            // Restore original state to prevent mutation
+            (mailable as any).additionalTo = originalState.additionalTo;
+            (mailable as any).additionalCc = originalState.additionalCc;
+            (mailable as any).additionalBcc = originalState.additionalBcc;
+            (mailable as any).locale = originalState.locale;
+        }
     }
 
     /**
