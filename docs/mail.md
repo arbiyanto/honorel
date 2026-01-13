@@ -1,12 +1,16 @@
 # Mail
 
+Laravel-style Mail/Mailables for Hono + Bun.
+
 ## Drivers
+
 - `LogDriver` - Console output (dev)
 - `ResendDriver` - Resend API (production)
 - `SmtpDriver` - SMTP server (Mailhog, Mailtrap, etc.)
 - `SesDriver` - AWS SES (production)
 
 ## Configuration
+
 ```bash
 MAIL_DRIVER=resend           # 'log', 'smtp', 'ses'
 RESEND_API_KEY=re_xxx
@@ -15,63 +19,77 @@ MAIL_FROM_ADDRESS=noreply@example.com
 # SMTP (Mailhog)
 MAIL_HOST=localhost
 MAIL_PORT=1025
-MAIL_USERNAME=
-MAIL_PASSWORD=
-MAIL_ENCRYPTION=
 
 # AWS SES
 AWS_REGION=us-east-1
 AWS_ACCESS_KEY_ID=xxx
 AWS_SECRET_ACCESS_KEY=xxx
-
 ```
 
 ```typescript
-import { configureMailFromEnv } from './framework';
+import { configureMailFromEnv } from "honorel/mail";
 configureMailFromEnv();
 ```
 
-## Usage
+## Mailable Classes (NEW)
 
 ```typescript
-import { mail } from './framework';
+import { Mailable, Envelope, Content, Mail } from "honorel/mail";
 
-// Full message
-await mail.send({
-    to: 'user@example.com',
-    subject: 'Welcome!',
-    html: '<h1>Hello</h1>',
-    text: 'Hello',
-    from: 'custom@example.com',
-    replyTo: 'support@example.com',
-    cc: ['cc@example.com'],
-    bcc: ['bcc@example.com'],
-});
+class WelcomeMail extends Mailable {
+  constructor(private user: { name: string }) {
+    super();
+  }
 
-// Simple helpers
-await mail.sendText('user@example.com', 'Subject', 'Plain text body');
-await mail.sendHtml('user@example.com', 'Subject', '<h1>HTML</h1>');
+  envelope() {
+    return new Envelope({
+      subject: `Welcome, ${this.user.name}!`,
+      tags: ["welcome"],
+    });
+  }
+
+  content() {
+    return Content.markdown(
+      `
+      # Welcome {{name}}!
+      Thanks for joining.
+    `,
+      { name: this.user.name }
+    );
+  }
+}
+
+// Send
+await Mail.to("user@example.com").send(new WelcomeMail(user));
+
+// Queue
+await Mail.to("user@example.com").queue(new WelcomeMail(user));
 ```
 
-## Direct Driver Access
+## Content Types
+
 ```typescript
-import { setMailDriver, ResendDriver, SmtpDriver, SesDriver } from './framework';
+Content.html("<h1>Hello</h1>");
+Content.text("Hello");
+Content.htmlAndText("<h1>Hi</h1>", "Hi");
+Content.markdown("# Hello **World**");
+```
 
-// Resend
-const resend = new ResendDriver('re_xxx', 'noreply@example.com');
-setMailDriver(resend);
+## Testing
 
-// SMTP
-const smtp = new SmtpDriver({
-    host: 'localhost',
-    port: 1025,
-    secure: false
-});
-setMailDriver(smtp);
+```typescript
+const fake = Mail.fake();
+await sendEmail();
+fake.assertSent(WelcomeMail);
+Mail.restore();
+```
 
-// SES
-const ses = new SesDriver({
-    region: 'us-east-1'
-});
-setMailDriver(ses);
+## Legacy API
+
+```typescript
+import { mail } from "honorel/mail";
+
+await mail.send({ to: "user@example.com", subject: "Hi", html: "<h1>Hi</h1>" });
+await mail.sendText("user@example.com", "Subject", "Body");
+await mail.sendHtml("user@example.com", "Subject", "<h1>Hi</h1>");
 ```
