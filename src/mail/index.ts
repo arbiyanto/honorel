@@ -42,6 +42,14 @@ export function getMailDriver(): MailDriver {
 }
 
 /**
+ * Get the mail event emitter for internal use (e.g., by job handlers)
+ * @internal
+ */
+export function getMailEventEmitter(): MailEventEmitter {
+    return eventEmitter;
+}
+
+/**
  * Configure mail from environment
  */
 export function configureMailFromEnv(): void {
