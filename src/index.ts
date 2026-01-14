@@ -183,5 +183,14 @@ export {
     pulsePerformance,
     recordPulseException,
 } from './pulse';
+
 // Database
-export { BaseModel } from './database';
+export { BaseModel, Factory, Seeder } from './database';
+
+// Migration
+export { Migration, Schema, TableBuilder, MigrationRunner } from './migration';
+
+// CLI
+export { cli, CLI, Command } from './cli';
+export * from './cli/commands';
+

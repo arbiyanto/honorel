@@ -131,6 +131,13 @@ export const queue = {
         // Return stop function
         return () => { running = false; };
     },
+
+    /**
+     * Get the current queue driver
+     */
+    getDriver(): QueueDriver {
+        return queueDriver;
+    },
 };
 
 export { SyncDriver, MemoryQueueDriver, RedisQueueDriver, createRedisQueue };

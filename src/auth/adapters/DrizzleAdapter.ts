@@ -72,8 +72,7 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
             email: data.email,
             password: data.password,
             name: data.name,
-            createdAt: new Date(),
-            updatedAt: new Date(),
+            createdAt: new Date().toISOString(),
         }) as any).returning();
 
         return rows[0];
@@ -81,7 +80,7 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
 
     async updateUserPassword(userId: string, hashedPassword: string): Promise<void> {
         await (this.db.update(this.schema.users)
-            .set({ password: hashedPassword, updatedAt: new Date() })
+            .set({ password: hashedPassword, updatedAt: new Date().toISOString() })
             .where(eq(this.schema.users.id, userId)) as any);
     }
 
@@ -98,9 +97,9 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
             tokenHash: data.tokenHash,
             ipAddress: data.ipAddress || null,
             userAgent: data.userAgent || null,
-            expiresAt: data.expiresAt,
-            lastActiveAt: new Date(),
-            createdAt: new Date(),
+            expiresAt: typeof data.expiresAt === 'object' ? data.expiresAt.toISOString() : data.expiresAt,
+            lastActiveAt: new Date().toISOString(),
+            createdAt: new Date().toISOString(),
         }) as any);
     }
 
@@ -118,7 +117,7 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
 
     async updateSessionLastActive(sessionId: string): Promise<void> {
         await (this.db.update(this.schema.sessions)
-            .set({ lastActiveAt: new Date() })
+            .set({ lastActiveAt: new Date().toISOString() })
             .where(eq(this.schema.sessions.id, sessionId)) as any);
     }
 
@@ -138,8 +137,8 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
             name: data.name,
             tokenHash: data.tokenHash,
             abilities: data.abilities,
-            expiresAt: data.expiresAt,
-            createdAt: new Date(),
+            expiresAt: data.expiresAt instanceof Date ? data.expiresAt.toISOString() : data.expiresAt,
+            createdAt: new Date().toISOString(),
         }) as any);
     }
 
@@ -152,7 +151,7 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
 
     async updateApiTokenLastUsed(tokenId: string): Promise<void> {
         await (this.db.update(this.schema.apiTokens)
-            .set({ lastUsedAt: new Date() })
+            .set({ lastUsedAt: new Date().toISOString() })
             .where(eq(this.schema.apiTokens.id, tokenId)) as any);
     }
 
@@ -170,11 +169,11 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
             .values({
                 email,
                 tokenHash,
-                createdAt: new Date(),
+                createdAt: new Date().toISOString(),
             })
             .onConflictDoUpdate({
                 target: this.schema.passwordResets.email,
-                set: { tokenHash, createdAt: new Date() },
+                set: { tokenHash, createdAt: new Date().toISOString() },
             }) as any);
     }
 
@@ -194,11 +193,11 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
             .values({
                 email,
                 tokenHash,
-                createdAt: new Date(),
+                createdAt: new Date().toISOString(),
             })
             .onConflictDoUpdate({
                 target: this.schema.emailVerifications.email,
-                set: { tokenHash, createdAt: new Date() },
+                set: { tokenHash, createdAt: new Date().toISOString() },
             }) as any);
     }
 
@@ -214,7 +213,7 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
 
     async markEmailVerified(email: string): Promise<void> {
         await (this.db.update(this.schema.users)
-            .set({ emailVerifiedAt: new Date(), updatedAt: new Date() })
+            .set({ emailVerifiedAt: new Date().toISOString() })
             .where(eq(this.schema.users.email, email)) as any);
     }
 
@@ -226,8 +225,7 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
             name: data.name,
             ownerId: data.ownerId,
             personalTeam: data.personalTeam,
-            createdAt: new Date(),
-            updatedAt: new Date(),
+            createdAt: new Date().toISOString(),
         }) as any);
     }
 
@@ -237,7 +235,7 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
             teamId,
             userId,
             role,
-            createdAt: new Date(),
+            createdAt: new Date().toISOString(),
         }) as any);
     }
 }

@@ -215,13 +215,20 @@ export abstract class BaseModel {
             if (this.nullable.includes(key) && (value === undefined || value === '')) {
                 prepared[key] = null;
             } else {
-                prepared[key] = this.castValue(key, value);
+                const casted = this.castValue(key, value);
+                // Convert Date objects to ISO strings for database compatibility
+                prepared[key] = casted instanceof Date ? casted.toISOString() : casted;
             }
         }
 
         // Add timestamps
-        if (isCreate && this.timestamps) {
-            prepared.createdAt = prepared.createdAt || new Date();
+        if (this.timestamps) {
+            const now = new Date().toISOString();
+            if (isCreate) {
+                prepared.createdAt = prepared.createdAt || now;
+            } else {
+                prepared.updatedAt = prepared.updatedAt || now;
+            }
         }
 
         return prepared;
