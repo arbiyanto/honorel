@@ -42,7 +42,7 @@ export class MakeFactoryCommand extends Command {
         // Generate content
         const content = `import { Factory } from 'honorel';
 import { ${tableName} } from '../schema';
-import { db } from '../../db';
+import { db } from '../index';
 
 /**
  * ${className}

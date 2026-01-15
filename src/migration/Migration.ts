@@ -2,6 +2,8 @@
  * Base Migration class
  * Similar to Laravel's Migration
  */
+import { sql } from 'drizzle-orm';
+
 export abstract class Migration {
     protected db: any;
 
@@ -73,10 +75,10 @@ export abstract class Migration {
      * Check if table exists
      */
     protected async hasTable(name: string): Promise<boolean> {
-        const result = await this.db.execute(`
+        const result = await this.db.execute(sql`
             SELECT EXISTS (
                 SELECT FROM information_schema.tables 
-                WHERE table_name = '${name}'
+                WHERE table_name = ${name}
             )
         `);
         return result[0]?.exists ?? false;
@@ -262,8 +264,8 @@ class ColumnDefinition {
     }
 
     nullable(): ColumnDefinition {
-        // Add DEFAULT NULL so that Drizzle can insert null values
-        this.modifiers.push('DEFAULT NULL');
+        // Makes the column nullable by removing NOT NULL constraint
+        // In SQL, columns are nullable by default unless NOT NULL is specified
         return this;
     }
 

@@ -114,7 +114,7 @@ export function getRateLimitStatus(c: Context, prefix?: string): {
 
     const now = Date.now();
     return {
-        remaining: Math.max(0, entry.count),
+        remaining: Math.max(0, maxAttempts - entry.count),
         resetIn: Math.ceil((entry.resetAt - now) / 1000),
         isLimited: entry.resetAt > now,
     };

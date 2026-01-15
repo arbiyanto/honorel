@@ -4,6 +4,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { sql } from 'drizzle-orm';
 import { Migration } from './Migration';
 
 export class MigrationRunner {
@@ -105,8 +106,9 @@ export class MigrationRunner {
             console.log(`  Migrating: ${file}`);
             await migration.up();
 
+            const migrationName = file.replace('.ts', '');
             await this.db.execute(
-                `INSERT INTO migrations (migration, batch) VALUES ('${file.replace('.ts', '')}', ${batch})`
+                sql`INSERT INTO migrations (migration, batch) VALUES (${migrationName}, ${batch})`
             );
 
             migrated.push(file);
@@ -129,7 +131,7 @@ export class MigrationRunner {
         }
 
         const result = await this.db.execute(
-            `SELECT migration FROM migrations WHERE batch = ${batch} ORDER BY migration DESC`
+            sql`SELECT migration FROM migrations WHERE batch = ${batch} ORDER BY migration DESC`
         );
 
         const toRollback: string[] = result.map((r: any) => r.migration);
@@ -152,7 +154,7 @@ export class MigrationRunner {
             await migration.down();
 
             await this.db.execute(
-                `DELETE FROM migrations WHERE migration = '${name}'`
+                sql`DELETE FROM migrations WHERE migration = ${name}`
             );
 
             rolledBack.push(file);

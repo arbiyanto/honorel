@@ -40,7 +40,7 @@ export class MakeSeederCommand extends Command {
 
         // Generate content
         const content = `import { Seeder } from 'honorel';
-import { ${modelName} } from '../models';
+import { ${modelName} } from '../../models';
 
 /**
  * ${className}

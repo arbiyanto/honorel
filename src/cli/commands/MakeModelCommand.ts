@@ -71,7 +71,7 @@ export class ${className} extends BaseModel {
     // Example:
     // static get posts() {
     //     const { Post } = require('./Post');
-    //     return ${className}.hasMany(Post, '${this.toSnakeCase(name)}Id');
+    //     return ${className}.hasMany(Post, '${this.toSnakeCase(name)}_id');
     // }
 }
 `;

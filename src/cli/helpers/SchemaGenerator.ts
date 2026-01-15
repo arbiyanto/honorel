@@ -299,9 +299,11 @@ import { sql } from "drizzle-orm";
         
         // Add modifiers
         if (!col.primaryKey) {
-            if (col.nullable) {
-                code += '.default(sql`NULL`)';
-            } else if (col.default !== null) {
+            if (!col.nullable) {
+                code += '.notNull()';
+            }
+            
+            if (col.default !== null) {
                 if (col.default === 'NOW()' || col.default.includes('(')) {
                     code += `.defaultNow()`;
                 } else if (typeof col.default === 'string' && !isNaN(Number(col.default))) {
