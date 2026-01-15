@@ -44,6 +44,9 @@ export class MigrateCommand extends Command {
             }
         } catch (error: any) {
             this.error(`Migration failed: ${error.message}`);
+            if (error.stack) {
+                console.error('Stack trace:', error.stack);
+            }
         }
     }
 

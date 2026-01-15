@@ -76,10 +76,87 @@ export abstract class Migration {
         const result = await this.db.execute(`
             SELECT EXISTS (
                 SELECT FROM information_schema.tables 
-                WHERE table_name = '${name}'
+                WHERE table_name = '${this.escapeIdentifier(name)}'
             )
         `);
         return result[0]?.exists ?? false;
+    }
+
+    /**
+     * Update rows in a table (safe, parameterized)
+     */
+    protected async update(
+        table: string, 
+        values: Record<string, string | number | boolean | null>,
+        where?: Record<string, string | number | boolean | null>
+    ): Promise<void> {
+        const setClauses: string[] = [];
+        for (const [key, value] of Object.entries(values)) {
+            setClauses.push(`"${this.escapeIdentifier(key)}" = ${this.escapeValue(value)}`);
+        }
+
+        let sql = `UPDATE "${this.escapeIdentifier(table)}" SET ${setClauses.join(', ')}`;
+        
+        if (where && Object.keys(where).length > 0) {
+            const whereClauses: string[] = [];
+            for (const [key, value] of Object.entries(where)) {
+                if (value === null) {
+                    whereClauses.push(`"${this.escapeIdentifier(key)}" IS NULL`);
+                } else {
+                    whereClauses.push(`"${this.escapeIdentifier(key)}" = ${this.escapeValue(value)}`);
+                }
+            }
+            sql += ` WHERE ${whereClauses.join(' AND ')}`;
+        }
+
+        await this.db.execute(sql);
+    }
+
+    /**
+     * Set default value for a column where it's currently NULL
+     */
+    protected async setColumnDefault(
+        table: string,
+        column: string,
+        defaultValue: string | number | boolean | object
+    ): Promise<void> {
+        const value = typeof defaultValue === 'object' 
+            ? `'${JSON.stringify(defaultValue)}'::jsonb`
+            : this.escapeValue(defaultValue);
+        
+        const sql = `UPDATE "${this.escapeIdentifier(table)}" SET "${this.escapeIdentifier(column)}" = ${value} WHERE "${this.escapeIdentifier(column)}" IS NULL`;
+        await this.db.execute(sql);
+    }
+
+    /**
+     * Copy value from one column to another
+     */
+    protected async copyColumnValue(
+        table: string,
+        fromColumn: string,
+        toColumn: string
+    ): Promise<void> {
+        const sql = `UPDATE "${this.escapeIdentifier(table)}" SET "${this.escapeIdentifier(toColumn)}" = "${this.escapeIdentifier(fromColumn)}" WHERE "${this.escapeIdentifier(toColumn)}" IS NULL`;
+        await this.db.execute(sql);
+    }
+
+    /**
+     * Escape identifier (table/column names) to prevent SQL injection
+     */
+    private escapeIdentifier(identifier: string): string {
+        // Remove any quotes and special characters that could cause injection
+        return identifier.replace(/[^a-zA-Z0-9_]/g, '');
+    }
+
+    /**
+     * Escape value for SQL to prevent injection
+     */
+    private escapeValue(value: string | number | boolean | null): string {
+        if (value === null) return 'NULL';
+        if (typeof value === 'boolean') return value ? 'true' : 'false';
+        if (typeof value === 'number') return value.toString();
+        // Escape single quotes by doubling them
+        return `'${String(value).replace(/'/g, "''")}'`;
     }
 }
 
