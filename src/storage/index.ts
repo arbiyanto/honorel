@@ -5,6 +5,7 @@
 
 import { type StorageDriver, type PutOptions, LocalDriver } from './drivers/LocalDriver';
 import { S3Driver, createS3Driver, createR2Driver } from './drivers/S3Driver';
+import { KVDriver, createKVDriver } from './drivers/KVDriver';
 
 export type { StorageDriver, PutOptions };
 
@@ -52,6 +53,14 @@ export function configureStorageFromEnv(): void {
             console.log('[STORAGE] Using Cloudflare R2 driver');
         } catch (error) {
             console.warn('[STORAGE] Failed to create R2 driver:', error);
+        }
+    } else if (driver === 'kv') {
+        try {
+            disks.set('kv', createKVDriver());
+            defaultDisk = 'kv';
+            console.log('[STORAGE] Using Cloudflare KV driver');
+        } catch (error) {
+            console.warn('[STORAGE] Failed to create KV driver:', error);
         }
     }
 }
@@ -117,4 +126,4 @@ export const storage = {
     },
 };
 
-export { LocalDriver, S3Driver, createS3Driver, createR2Driver };
+export { LocalDriver, S3Driver, createS3Driver, createR2Driver, KVDriver, createKVDriver };

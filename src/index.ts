@@ -70,6 +70,8 @@ export {
     S3Driver,
     createS3Driver,
     createR2Driver,
+    KVDriver,
+    createKVDriver,
 } from './storage';
 
 export type { StorageDriver, PutOptions } from './storage';
