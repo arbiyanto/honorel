@@ -3,11 +3,11 @@
  * Facade for file storage operations with driver abstraction
  */
 
-import { type StorageDriver, type PutOptions, LocalDriver } from './drivers/LocalDriver';
+import { type StorageDriver, type PutOptions, type ListResult, LocalDriver } from './drivers/LocalDriver';
 import { S3Driver, createS3Driver, createR2Driver } from './drivers/S3Driver';
 import { KVDriver, createKVDriver } from './drivers/KVDriver';
 
-export type { StorageDriver, PutOptions };
+export type { StorageDriver, PutOptions, ListResult };
 
 // Registered disks
 const disks = new Map<string, StorageDriver>();

@@ -9,11 +9,24 @@ export interface StorageDriver {
     url(path: string): Promise<string>;
     copy(from: string, to: string): Promise<boolean>;
     move(from: string, to: string): Promise<boolean>;
+    list(prefix?: string): Promise<ListResult>;
+    /** Generate a temporary signed URL (S3/R2 only) */
+    temporaryUrl?(path: string, expiresInSeconds: number): Promise<string>;
 }
 
 export interface PutOptions {
     contentType?: string;
     visibility?: 'public' | 'private';
+}
+
+export interface ListResult {
+    files: Array<{
+        path: string;
+        size?: number;
+        lastModified?: Date;
+    }>;
+    hasMore?: boolean;
+    cursor?: string;
 }
 
 /**
@@ -95,5 +108,31 @@ export class LocalDriver implements StorageDriver {
         const copied = await this.copy(from, to);
         if (!copied) return false;
         return this.delete(from);
+    }
+
+    async list(prefix?: string): Promise<ListResult> {
+        const searchPath = prefix ? this.getFullPath(prefix) : this.basePath;
+        const files: ListResult['files'] = [];
+
+        try {
+            const proc = Bun.spawn(['find', searchPath, '-type', 'f']);
+            const output = await new Response(proc.stdout).text();
+            const lines = output.trim().split('\n').filter(Boolean);
+
+            for (const fullPath of lines) {
+                const relativePath = fullPath.replace(`${this.basePath}/`, '');
+                const file = Bun.file(fullPath);
+                
+                files.push({
+                    path: relativePath,
+                    size: file.size,
+                    lastModified: new Date((await file.stat()).mtime),
+                });
+            }
+        } catch {
+            // Directory might not exist
+        }
+
+        return { files, hasMore: false };
     }
 }

@@ -84,19 +84,21 @@ export abstract class AbstractProvider implements SocialiteProvider {
      * Exchange the authorization code for an access token.
      */
     protected async getAccessToken(code: string): Promise<{ accessToken: string; refreshToken: string | null; expiresIn: number | null }> {
+        const requestBody = new URLSearchParams({
+            client_id: this.config.clientId,
+            client_secret: this.config.clientSecret,
+            redirect_uri: this.config.redirectUrl,
+            code,
+            grant_type: 'authorization_code',
+        });
+
         const response = await fetch(this.tokenUrl, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'Accept': 'application/json',
             },
-            body: new URLSearchParams({
-                client_id: this.config.clientId,
-                client_secret: this.config.clientSecret,
-                redirect_uri: this.config.redirectUrl,
-                code,
-                grant_type: 'authorization_code',
-            }),
+            body: requestBody,
         });
 
         if (!response.ok) {
@@ -105,7 +107,6 @@ export abstract class AbstractProvider implements SocialiteProvider {
         }
 
         const data = await response.json() as Record<string, unknown>;
-
         return {
             accessToken: data.access_token as string,
             refreshToken: (data.refresh_token as string) || null,

@@ -10,8 +10,10 @@ import {
     DeleteObjectCommand,
     HeadObjectCommand,
     CopyObjectCommand,
+    ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
-import type { StorageDriver, PutOptions } from './LocalDriver';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { StorageDriver, PutOptions, ListResult } from './LocalDriver';
 
 export interface S3DriverConfig {
     bucket: string;
@@ -132,6 +134,39 @@ export class S3Driver implements StorageDriver {
         const copied = await this.copy(from, to);
         if (!copied) return false;
         return this.delete(from);
+    }
+
+    async list(prefix?: string): Promise<ListResult> {
+        try {
+            const response = await this.client.send(new ListObjectsV2Command({
+                Bucket: this.bucket,
+                Prefix: prefix,
+                MaxKeys: 1000,
+            }));
+
+            const files = (response.Contents || []).map(obj => ({
+                path: obj.Key || '',
+                size: obj.Size,
+                lastModified: obj.LastModified,
+            }));
+
+            return {
+                files,
+                hasMore: response.IsTruncated || false,
+                cursor: response.NextContinuationToken,
+            };
+        } catch {
+            return { files: [], hasMore: false };
+        }
+    }
+
+    async temporaryUrl(path: string, expiresInSeconds: number = 3600): Promise<string> {
+        const command = new GetObjectCommand({
+            Bucket: this.bucket,
+            Key: path,
+        });
+
+        return getSignedUrl(this.client, command, { expiresIn: expiresInSeconds });
     }
 }
 

@@ -11,7 +11,12 @@
  * - Max metadata size: 1024 bytes
  */
 
-import type { StorageDriver, PutOptions } from './LocalDriver';
+import type { StorageDriver, PutOptions, ListResult } from './LocalDriver';
+
+/** Maximum value size for KV (25 MiB) */
+const MAX_VALUE_SIZE = 25 * 1024 * 1024;
+/** Recommended max size for performance (100 KB) */
+const RECOMMENDED_MAX_SIZE = 100 * 1024;
 
 export interface KVDriverConfig {
     accountId: string;
@@ -54,7 +59,7 @@ export class KVDriver implements StorageDriver {
         return `${this.baseUrl}/accounts/${this.accountId}/storage/kv/namespaces/${this.namespaceId}`;
     }
 
-    private get headers(): HeadersInit {
+    private get headers(): Record<string, string> {
         return {
             'Authorization': `Bearer ${this.apiToken}`,
             'Content-Type': 'application/json',
@@ -67,6 +72,15 @@ export class KVDriver implements StorageDriver {
     async put(path: string, content: Buffer | string, options?: PutOptions): Promise<string> {
         const key = this.normalizeKey(path);
         const body = typeof content === 'string' ? content : content.toString('base64');
+        const size = typeof content === 'string' ? Buffer.byteLength(content) : content.length;
+        
+        // Size validation
+        if (size > MAX_VALUE_SIZE) {
+            throw new Error(`KV put failed: Content size (${size} bytes) exceeds maximum allowed (${MAX_VALUE_SIZE} bytes). Use S3/R2 for large files.`);
+        }
+        if (size > RECOMMENDED_MAX_SIZE) {
+            console.warn(`[KV] Warning: Content size (${size} bytes) exceeds recommended max (${RECOMMENDED_MAX_SIZE} bytes). Consider using S3/R2 for better performance.`);
+        }
         
         const metadata: KVMetadata = {
             contentType: options?.contentType || 'application/octet-stream',
@@ -87,7 +101,7 @@ export class KVDriver implements StorageDriver {
         });
 
         if (!response.ok) {
-            const error = await response.json().catch(() => ({ errors: [{ message: response.statusText }] }));
+            const error: any = await response.json().catch(() => ({ errors: [{ message: response.statusText }] }));
             throw new Error(`KV put failed: ${error.errors?.[0]?.message || response.statusText}`);
         }
 
@@ -179,7 +193,7 @@ export class KVDriver implements StorageDriver {
     /**
      * List keys with optional prefix
      */
-    async list(prefix?: string, cursor?: string): Promise<KVListResult> {
+    async list(prefix?: string, cursor?: string): Promise<ListResult> {
         const params = new URLSearchParams();
         if (prefix) params.set('prefix', prefix);
         if (cursor) params.set('cursor', cursor);
@@ -196,8 +210,8 @@ export class KVDriver implements StorageDriver {
         const data = await response.json() as { result: KVListResult['keys']; result_info: { cursor?: string } };
         
         return {
-            keys: data.result || [],
-            list_complete: !data.result_info?.cursor,
+            files: (data.result || []).map(k => ({ path: k.name })),
+            hasMore: !!data.result_info?.cursor,
             cursor: data.result_info?.cursor,
         };
     }
