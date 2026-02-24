@@ -28,15 +28,25 @@ export function clearRateLimitStore() {
     store.clear();
 }
 
-// Cleanup old entries periodically
-setInterval(() => {
+// Track last cleanup time to avoid cleaning on every request
+let lastCleanup = 0;
+const CLEANUP_INTERVAL = 60000; // Cleanup every minute
+
+/**
+ * Cleanup old entries - called lazily during requests instead of setInterval
+ * (setInterval is not allowed at global scope in Cloudflare Workers)
+ */
+function maybeCleanup(): void {
     const now = Date.now();
+    if (now - lastCleanup < CLEANUP_INTERVAL) return;
+    lastCleanup = now;
+
     for (const [key, entry] of store.entries()) {
         if (entry.resetAt < now) {
             store.delete(key);
         }
     }
-}, 60000); // Cleanup every minute
+}
 
 
 /**
@@ -65,6 +75,9 @@ export function rateLimiter(config: RateLimitConfig) {
     const { windowMs, maxRequests, keyGenerator = getClientIP } = config;
 
     return createMiddleware(async (c, next) => {
+        // Lazy cleanup instead of setInterval (Cloudflare Workers compatible)
+        maybeCleanup();
+
         const key = keyGenerator(c);
         const now = Date.now();
 
