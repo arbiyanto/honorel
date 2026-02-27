@@ -10,6 +10,9 @@ export interface SmtpConfig {
         pass: string;
     };
     from?: string;
+    tls?: {
+        rejectUnauthorized?: boolean;
+    };
 }
 
 export class SmtpDriver implements MailDriver {
@@ -23,6 +26,7 @@ export class SmtpDriver implements MailDriver {
             port: config.port,
             secure: config.secure,
             auth: config.auth,
+            tls: config.tls,
         });
     }
 

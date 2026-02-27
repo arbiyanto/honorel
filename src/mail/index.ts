@@ -70,10 +70,16 @@ export function configureMailFromEnv(): void {
         const port = parseInt(process.env.MAIL_PORT || '1025', 10);
         const from = process.env.MAIL_FROM_ADDRESS || 'noreply@example.com';
 
+        // MAIL_ENCRYPTION=ssl → implicit TLS (secure: true, typically port 465)
+        // MAIL_ENCRYPTION=tls → STARTTLS upgrade (secure: false, typically port 587/2525)
+        // MAIL_ENCRYPTION not set → auto-detect based on port
+        const encryption = process.env.MAIL_ENCRYPTION?.toLowerCase();
+        const secure = encryption === 'ssl' || (encryption !== 'tls' && port === 465);
+
         mailDriver = new SmtpDriver({
             host,
             port,
-            secure: process.env.MAIL_ENCRYPTION === 'tls',
+            secure,
             auth: process.env.MAIL_USERNAME ? {
                 user: process.env.MAIL_USERNAME,
                 pass: process.env.MAIL_PASSWORD || '',
