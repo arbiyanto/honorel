@@ -1,52 +1,82 @@
 /**
  * Mail Manager
- * Facade for sending emails with driver abstraction and Mailable support
+ * Facade for sending emails with driver abstraction
  */
 
 import { type MailDriver, type MailMessage, type MailResult, LogDriver, ResendDriver, SmtpDriver, SesDriver } from './drivers';
-import { PendingMail } from './PendingMail';
-import { Mailable } from './mailables/Mailable';
-import { MailEventEmitter, type MessageSendingListener, type MessageSentListener } from './events';
-import type { AddressListInput } from './mailables';
 
-// Re-export all types and classes
 export type { MailDriver, MailMessage, MailResult };
-export * from './mailables';
-export { PendingMail } from './PendingMail';
-export * from './events';
-export * from './testing';
-export * from './markdown';
-export { registerMailJobHandler, handleMailJob, type MailJobData } from './jobs';
+
+// ============================================
+// Mailable Classes
+// ============================================
+
+/**
+ * Envelope - Email metadata container
+ */
+export class Envelope {
+    constructor(public options: {
+        subject: string;
+        tags?: string[];
+        metadata?: Record<string, string>;
+    }) {}
+}
+
+/**
+ * Content - Email content container
+ */
+export class Content {
+    constructor(
+        public html?: string,
+        public text?: string
+    ) {}
+
+    static html(html: string): Content {
+        return new Content(html, undefined);
+    }
+
+    static text(text: string): Content {
+        return new Content(undefined, text);
+    }
+
+    static htmlAndText(html: string, text: string): Content {
+        return new Content(html, text);
+    }
+}
+
+/**
+ * Attachment - Email attachment
+ */
+export interface Attachment {
+    filename: string;
+    content: Buffer | string;
+    contentType?: string;
+}
+
+/**
+ * Mailable - Base class for email templates
+ */
+export abstract class Mailable {
+    abstract envelope(): Envelope;
+    abstract content(): Content;
+
+    attachments?: Attachment[];
+
+    addAttachment(attachment: Attachment): this {
+        if (!this.attachments) this.attachments = [];
+        this.attachments.push(attachment);
+        return this;
+    }
+}
 
 // Default mail driver
 let mailDriver: MailDriver = new LogDriver();
-
-// Fake driver for testing
-let fakeDriver: import('./testing').MailFake | null = null;
-
-// Event emitter instance
-const eventEmitter = new MailEventEmitter();
 
 /**
  * Set the mail driver
  */
 export function setMailDriver(driver: MailDriver): void {
     mailDriver = driver;
-}
-
-/**
- * Get the current mail driver
- */
-export function getMailDriver(): MailDriver {
-    return mailDriver;
-}
-
-/**
- * Get the mail event emitter for internal use (e.g., by job handlers)
- * @internal
- */
-export function getMailEventEmitter(): MailEventEmitter {
-    return eventEmitter;
 }
 
 /**
@@ -104,134 +134,73 @@ export function configureMailFromEnv(): void {
 }
 
 /**
- * Legacy mail facade (for backward compatibility)
+ * Mail facade
  */
 export const mail = {
     async send(message: MailMessage): Promise<MailResult> {
         return mailDriver.send(message);
     },
 
+    /**
+     * Send a simple text email
+     */
     async sendText(to: string, subject: string, text: string): Promise<MailResult> {
         return mailDriver.send({ to, subject, text });
     },
 
+    /**
+     * Send an HTML email
+     */
     async sendHtml(to: string, subject: string, html: string): Promise<MailResult> {
         return mailDriver.send({ to, subject, html });
     },
 };
 
 /**
- * Mail - Laravel-style facade for sending emails
- * Supports both raw messages and Mailable classes
- * 
- * @example
- * // Using Mailable class
- * await Mail.to('user@example.com').send(new WelcomeMail(user));
- * 
- * // Queue for background sending
- * await Mail.to('user@example.com').queue(new WelcomeMail(user));
- * 
- * // Direct send with Mailable
- * await Mail.send(new WelcomeMail(user));
+ * Mail class - Facade for sending Mailable instances
  */
-export const Mail = {
+export class Mail {
     /**
-     * Start a pending mail with primary recipients
+     * Send a Mailable instance
      */
-    to(address: AddressListInput): PendingMail {
-        return new PendingMail(mailDriver, {
-            emitSending: (e) => eventEmitter.emitSending(e),
-            emitSent: (e) => eventEmitter.emitSent(e),
-        }).to(address);
-    },
+    static async send(mailable: Mailable, to: string | string[]): Promise<MailResult> {
+        const envelope = mailable.envelope();
+        const content = mailable.content();
+
+        return mailDriver.send({
+            to,
+            subject: envelope.options.subject,
+            html: content.html,
+            text: content.text,
+        });
+    }
 
     /**
-     * Start a pending mail with CC recipients
+     * Send a Mailable to a single recipient
      */
-    cc(address: AddressListInput): PendingMail {
-        return new PendingMail(mailDriver, {
-            emitSending: (e) => eventEmitter.emitSending(e),
-            emitSent: (e) => eventEmitter.emitSent(e),
-        }).cc(address);
-    },
+    static to(to: string): MailBuilder {
+        return new MailBuilder(to);
+    }
+}
 
-    /**
-     * Start a pending mail with BCC recipients
-     */
-    bcc(address: AddressListInput): PendingMail {
-        return new PendingMail(mailDriver, {
-            emitSending: (e) => eventEmitter.emitSending(e),
-            emitSent: (e) => eventEmitter.emitSent(e),
-        }).bcc(address);
-    },
+/**
+ * MailBuilder - Fluent interface for building emails
+ */
+class MailBuilder {
+    constructor(private to: string) {}
 
-    /**
-     * Send a Mailable directly
-     */
     async send(mailable: Mailable): Promise<MailResult> {
-        return new PendingMail(mailDriver, {
-            emitSending: (e) => eventEmitter.emitSending(e),
-            emitSent: (e) => eventEmitter.emitSent(e),
-        }).send(mailable);
-    },
+        return Mail.send(mailable, this.to);
+    }
+}
 
-    /**
-     * Queue a Mailable for background sending
-     */
-    async queue(mailable: Mailable): Promise<string> {
-        return new PendingMail(mailDriver, {
-            emitSending: (e) => eventEmitter.emitSending(e),
-            emitSent: (e) => eventEmitter.emitSent(e),
-        }).queue(mailable);
-    },
-
-    /**
-     * Register a listener for the MessageSending event
-     */
-    onSending(listener: MessageSendingListener): () => void {
-        return eventEmitter.onSending(listener);
-    },
-
-    /**
-     * Register a listener for the MessageSent event
-     */
-    onSent(listener: MessageSentListener): () => void {
-        return eventEmitter.onSent(listener);
-    },
-
-    /**
-     * Render a mailable to HTML (for preview)
-     */
-    async render(mailable: Mailable): Promise<string> {
-        return mailable.render();
-    },
-
-    /**
-     * Replace the mailer with a fake for testing
-     * Returns the MailFake instance for assertions
-     */
-    fake(): import('./testing').MailFake {
-        const { MailFake } = require('./testing');
-        const fake = new MailFake() as import('./testing').MailFake;
-        fakeDriver = fake;
-        mailDriver = fake;
-        return fake;
-    },
-
-    /**
-     * Restore the real mailer after testing
-     */
-    restore(): void {
-        fakeDriver = null;
-        mailDriver = new LogDriver();
-    },
-
-    /**
-     * Check if using fake driver
-     */
-    isFake(): boolean {
-        return fakeDriver !== null;
-    },
-};
+/**
+ * Register mail job handler for queue processing
+ * This is a stub for queue-based mail handling
+ */
+export function registerMailJobHandler(): void {
+    // Stub - can be implemented for queue-based mail processing
+    console.log('[Mail] Job handler registered (stub)');
+}
 
 export { LogDriver, ResendDriver, SmtpDriver, SesDriver };
