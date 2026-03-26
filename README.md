@@ -13,6 +13,7 @@ A Laravel/Symfony-inspired framework for Hono + Bun for personal use.
 - **Queue** - Sync, Memory, and Redis drivers
 - **Notifications** - Multi-channel notifications
 - **Scheduler** - Cron-like task scheduling
+- **Migrate** - Laravel-style database migrations with rollback support
 - **Middleware** - CSRF, rate limiting, logging, and more
 
 ## Installation

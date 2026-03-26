@@ -17,13 +17,15 @@
         "./pulse": "./src/pulse/index.ts",
         "./middleware": "./src/middleware/index.ts",
         "./support": "./src/support/index.ts",
-        "./socialite": "./src/socialite/index.ts"
+        "./socialite": "./src/socialite/index.ts",
+        "./migrate": "./src/migrate/index.ts"
     },
     "scripts": {
         "build": "tsc",
         "dev": "tsc --watch",
         "typecheck": "tsc --noEmit",
-        "setup:drivers": "bun run scripts/setup-drivers.ts"
+        "setup:drivers": "bun run scripts/setup-drivers.ts",
+        "migrate": "bun run scripts/migrate-cli.ts"
     },
     "peerDependencies": {
         "hono": "^4.0.0"

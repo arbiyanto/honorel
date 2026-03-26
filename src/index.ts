@@ -180,3 +180,21 @@ export {
     pulsePerformance,
     recordPulseException,
 } from './pulse';
+
+// Migrate (Database Migrations - Laravel-style)
+export {
+    Migrator,
+    createMigrator,
+    migrate,
+    migrateStatus,
+    migrateRollback,
+    migrateFresh,
+} from './migrate';
+
+export type {
+    MigrationRecord,
+    MigrationStatus,
+    MigrationResult,
+    RollbackResult,
+    MigratorConfig,
+} from './migrate';
