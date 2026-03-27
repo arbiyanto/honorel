@@ -79,6 +79,18 @@ export function setMailDriver(driver: MailDriver): void {
     mailDriver = driver;
 }
 
+export function getMailDriver(): MailDriver {
+    return mailDriver;
+}
+
+// Global emitter instance for Mail events
+import { MailEventEmitter } from './events';
+const globalEmitter = new MailEventEmitter();
+
+export function getMailEventEmitter(): MailEventEmitter {
+    return globalEmitter;
+}
+
 /**
  * Configure mail from environment
  */

@@ -67,6 +67,13 @@ export function registerJobHandler<T>(type: string, handler: JobHandler<T>): voi
  */
 export const queue = {
     /**
+     * Get the current queue driver
+     */
+    getDriver(): QueueDriver {
+        return queueDriver;
+    },
+
+    /**
      * Push a job to the queue
      */
     async dispatch<T>(type: string, data: T, delay?: number): Promise<string> {
