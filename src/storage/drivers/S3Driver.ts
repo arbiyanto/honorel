@@ -17,8 +17,8 @@ export interface S3DriverConfig {
     bucket: string;
     region?: string;
     endpoint?: string;
-    accessKeyId: string;
-    secretAccessKey: string;
+    accessKeyId?: string; // Optional — uses IAM role on EC2 when omitted
+    secretAccessKey?: string;
     publicUrl?: string; // For generating public URLs
     forcePathStyle?: boolean; // For S3-compatible services
 }
@@ -32,15 +32,22 @@ export class S3Driver implements StorageDriver {
         this.bucket = config.bucket;
         this.publicUrl = config.publicUrl;
 
-        this.client = new S3Client({
+        const clientConfig: any = {
             region: config.region || 'auto',
             endpoint: config.endpoint,
-            credentials: {
+            forcePathStyle: config.forcePathStyle,
+        };
+
+        // Only set explicit credentials when provided (for local dev / non-EC2)
+        // On EC2 with IAM role, omit credentials and let SDK auto-detect
+        if (config.accessKeyId && config.secretAccessKey) {
+            clientConfig.credentials = {
                 accessKeyId: config.accessKeyId,
                 secretAccessKey: config.secretAccessKey,
-            },
-            forcePathStyle: config.forcePathStyle,
-        });
+            };
+        }
+
+        this.client = new S3Client(clientConfig);
     }
 
     async put(path: string, content: Buffer | string, options?: PutOptions): Promise<string> {
@@ -139,14 +146,14 @@ export class S3Driver implements StorageDriver {
  * Create S3 driver from environment variables
  */
 export function createS3Driver(): S3Driver {
-    const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
-    const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
     const bucket = process.env.AWS_S3_BUCKET;
     const region = process.env.AWS_REGION || 'us-east-1';
+    const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
+    const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
     const publicUrl = process.env.AWS_S3_PUBLIC_URL;
 
-    if (!accessKeyId || !secretAccessKey || !bucket) {
-        throw new Error('AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_S3_BUCKET must be set');
+    if (!bucket) {
+        throw new Error('AWS_S3_BUCKET must be set for S3 storage driver');
     }
 
     return new S3Driver({
