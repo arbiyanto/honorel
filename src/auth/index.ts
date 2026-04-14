@@ -19,6 +19,7 @@ export {
     resetPassword,
     requestEmailVerification,
     verifyEmail,
+    findOrCreateUser,
 } from './AuthManager';
 
 // Types

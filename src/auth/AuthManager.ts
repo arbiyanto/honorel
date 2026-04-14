@@ -141,6 +141,54 @@ export class AuthManager {
     }
 
     /**
+     * Find or create a user for social/OAuth authentication.
+     * If the user doesn't exist, creates one with auto team creation (same as register).
+     * Returns the user and whether they were newly created.
+     *
+     * App-specific checks (e.g. banned status) should be done by the caller
+     * using the returned user data.
+     */
+    async findOrCreateUser(params: {
+        email: string;
+        name?: string | null;
+        password?: string;
+        /** Extra columns to pass through to createUser (e.g. avatarUrl, emailVerifiedAt) */
+        extra?: Record<string, unknown>;
+    }): Promise<{ user: AuthUser; isNewUser: boolean }> {
+        const db = this.getAdapter();
+
+        // Try to find existing user
+        const existingUser = await db.findUserByEmail(params.email);
+        if (existingUser) {
+            return { user: existingUser, isNewUser: false };
+        }
+
+        // Create new user
+        const userId = uuid();
+        const user = await db.createUser({
+            id: userId,
+            email: params.email,
+            password: params.password ?? '',
+            name: params.name ?? null,
+            ...(params.extra ?? {}),
+        });
+
+        // Create personal team (same as register)
+        if (db.createTeam && db.addUserToTeam) {
+            const teamId = uuid();
+            await db.createTeam({
+                id: teamId,
+                name: `${params.name || params.email}'s Team`,
+                ownerId: userId,
+                personalTeam: true,
+            });
+            await db.addUserToTeam(teamId, userId, 'owner');
+        }
+
+        return { user, isNewUser: true };
+    }
+
+    /**
      * Create a session for a user
      */
     async createSession(
@@ -388,3 +436,4 @@ export const requestPasswordReset = (email: string) => Auth.requestPasswordReset
 export const resetPassword = (email: string, token: string, newPassword: string) => Auth.resetPassword(email, token, newPassword);
 export const requestEmailVerification = (email: string) => Auth.requestEmailVerification(email);
 export const verifyEmail = (email: string, token: string) => Auth.verifyEmail(email, token);
+export const findOrCreateUser = (params: Parameters<AuthManager['findOrCreateUser']>[0]) => Auth.findOrCreateUser(params);

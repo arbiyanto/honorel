@@ -67,11 +67,13 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
     }
 
     async createUser(data: CreateUserData): Promise<AuthUser> {
+        const { id, email, password, name, ...extraData } = data;
         const rows = await (this.db.insert(this.schema.users).values({
-            id: data.id,
-            email: data.email,
-            password: data.password,
-            name: data.name,
+            id,
+            email,
+            password,
+            name,
+            ...extraData,
             createdAt: new Date(),
             updatedAt: new Date(),
         }) as any).returning();

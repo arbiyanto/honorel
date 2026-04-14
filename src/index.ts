@@ -22,6 +22,7 @@ export {
     resetPassword,
     requestEmailVerification,
     verifyEmail,
+    findOrCreateUser,
     auth,
     optionalAuth,
     requireAbility,

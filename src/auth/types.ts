@@ -43,6 +43,8 @@ export interface CreateUserData {
     email: string;
     password: string;
     name: string | null;
+    /** Extra columns to pass through to the database insert (e.g. avatarUrl, emailVerifiedAt) */
+    [key: string]: unknown;
 }
 
 export interface CreateSessionData {
