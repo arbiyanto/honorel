@@ -240,11 +240,10 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
 
     async addUserToTeam(teamId: string, userId: string, role: string): Promise<void> {
         if (!this.schema.teamUsers) throw new Error('TeamUsers table not configured');
-        await (this.db.insert(this.schema.teamUsers).values({
-            teamId,
-            userId,
-            role,
-            createdAt: new Date(),
-        }) as any);
+        // Support both team_users (teamId) and workspace_members (workspaceId) schemas
+        const col: any = this.schema.teamUsers;
+        const row: any = { userId, role, createdAt: new Date() };
+        row[col.workspaceId ? 'workspaceId' : 'teamId'] = teamId;
+        await (this.db.insert(this.schema.teamUsers).values(row) as any);
     }
 }
