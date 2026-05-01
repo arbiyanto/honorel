@@ -22,7 +22,7 @@ export class WebAuthnService {
         return generateRegistrationOptions({
             rpName: this.config.rpName,
             rpID: this.config.rpID,
-            userID: params.userID,
+            userID: new TextEncoder().encode(params.userID),
             userName: params.userName,
             userDisplayName: params.userDisplayName,
             excludeCredentials: params.excludeCredentials,
