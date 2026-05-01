@@ -58,7 +58,7 @@ export class WebAuthnService {
         expectedChallenge: string;
         credential: {
             id: string;
-            publicKey: ArrayBuffer;
+            publicKey: Uint8Array;
             counter: number;
             transports?: string[];
         };
