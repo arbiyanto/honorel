@@ -1,0 +1,86 @@
+import {
+    generateRegistrationOptions,
+    verifyRegistrationResponse,
+    generateAuthenticationOptions,
+    verifyAuthenticationResponse,
+} from '@simplewebauthn/server';
+import type { WebAuthnConfig } from './types';
+
+export class WebAuthnService {
+    private config: WebAuthnConfig;
+
+    constructor(config: WebAuthnConfig) {
+        this.config = config;
+    }
+
+    async generateRegistrationOptions(params: {
+        userID: string;
+        userName: string;
+        userDisplayName?: string;
+        excludeCredentials?: Array<{ id: string; transports?: string[] }>;
+    }) {
+        return generateRegistrationOptions({
+            rpName: this.config.rpName,
+            rpID: this.config.rpID,
+            userID: params.userID,
+            userName: params.userName,
+            userDisplayName: params.userDisplayName,
+            excludeCredentials: params.excludeCredentials,
+            attestationType: 'none',
+        });
+    }
+
+    async verifyRegistrationResponse(params: {
+        response: any;
+        expectedChallenge: string;
+    }) {
+        return verifyRegistrationResponse({
+            response: params.response,
+            expectedChallenge: params.expectedChallenge,
+            expectedOrigin: this.config.expectedOrigins,
+            expectedRPID: this.config.rpID,
+            requireUserVerification: false,
+        });
+    }
+
+    async generateAuthenticationOptions(params?: {
+        allowCredentials?: Array<{ id: string; transports?: string[] }>;
+    }) {
+        return generateAuthenticationOptions({
+            rpID: this.config.rpID,
+            allowCredentials: params?.allowCredentials,
+            userVerification: 'preferred',
+        });
+    }
+
+    async verifyAuthenticationResponse(params: {
+        response: any;
+        expectedChallenge: string;
+        credential: {
+            id: string;
+            publicKey: ArrayBuffer;
+            counter: number;
+            transports?: string[];
+        };
+    }) {
+        return verifyAuthenticationResponse({
+            response: params.response,
+            expectedChallenge: params.expectedChallenge,
+            expectedOrigin: this.config.expectedOrigins,
+            expectedRPID: this.config.rpID,
+            credential: params.credential,
+        });
+    }
+}
+
+let instance: WebAuthnService | null = null;
+
+export function configureWebAuthn(config: WebAuthnConfig): WebAuthnService {
+    instance = new WebAuthnService(config);
+    return instance;
+}
+
+export function webAuthn(): WebAuthnService {
+    if (!instance) throw new Error('WebAuthn not configured. Call configureWebAuthn() first.');
+    return instance;
+}

@@ -174,6 +174,24 @@ export type {
     AppleProviderConfig,
 } from './socialite';
 
+// Two-Factor Authentication
+export {
+    TwoFactorService,
+    configureTwoFactor,
+    twoFactor,
+} from './auth';
+
+export type { TwoFactorConfig, VerifyResult } from './auth';
+
+// WebAuthn / Passkeys
+export {
+    WebAuthnService,
+    configureWebAuthn,
+    webAuthn,
+} from './auth';
+
+export type { WebAuthnConfig } from './auth';
+
 // Pulse (Monitoring)
 export {
     Pulse,

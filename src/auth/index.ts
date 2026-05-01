@@ -48,6 +48,23 @@ export {
 // Routes
 export { authRoutes, createAuthRoutes } from './routes';
 
-// Built-in Adapters
+// Two-Factor Authentication
+export {
+    TwoFactorService,
+    configureTwoFactor,
+    twoFactor,
+} from './twoFactor';
+
+export type { TwoFactorConfig, VerifyResult } from './twoFactor';
+
+// WebAuthn / Passkeys
+export {
+    WebAuthnService,
+    configureWebAuthn,
+    webAuthn,
+} from './webauthn';
+
+export type { WebAuthnConfig } from './webauthn';
+
 export { DrizzleAuthAdapter, type DrizzleAuthSchema, type DrizzleAdapterConfig } from './adapters';
 
