@@ -9,6 +9,24 @@ import { HTTPException } from 'hono/http-exception';
 import { validateSession, validateApiToken } from './AuthManager';
 import type { AuthUser } from './types';
 
+/**
+ * Extract all values for a given cookie name from the Cookie header.
+ * Browsers can send duplicate cookies (e.g. after account switch),
+ * and getCookie() only returns the first. This tries them all.
+ */
+function getAllCookieValues(c: { req: { header: (name: string) => string | undefined } }, name: string): string[] {
+    const header = c.req.header('Cookie');
+    if (!header) return [];
+    const values: string[] = [];
+    for (const part of header.split(';')) {
+        const trimmed = part.trim();
+        if (trimmed.startsWith(`${name}=`)) {
+            values.push(trimmed.slice(name.length + 1));
+        }
+    }
+    return values;
+}
+
 // Extend Hono context with auth types
 declare module 'hono' {
     interface ContextVariableMap {
@@ -37,11 +55,10 @@ export const auth = createMiddleware(async (c, next) => {
         }
     }
 
-    // Try session cookie
-    const sessionToken = getCookie(c, 'session_token');
-    if (sessionToken) {
-        const user = await validateSession(sessionToken);
-
+    // Try session cookies (may be duplicated after account switch)
+    const sessionTokens = getAllCookieValues(c, 'session_token');
+    for (const token of sessionTokens) {
+        const user = await validateSession(token);
         if (user) {
             c.set('user', user);
             c.set('abilities', ['*']);
@@ -70,16 +87,16 @@ export const optionalAuth = createMiddleware(async (c, next) => {
         }
     }
 
-    // Try session cookie if no API token
+    // Try session cookies if no API token
     if (!c.get('user')) {
-        const sessionToken = getCookie(c, 'session_token');
-        if (sessionToken) {
-            const user = await validateSession(sessionToken);
-
+        const sessionTokens = getAllCookieValues(c, 'session_token');
+        for (const token of sessionTokens) {
+            const user = await validateSession(token);
             if (user) {
                 c.set('user', user);
                 c.set('abilities', ['*']);
                 c.set('authType', 'session');
+                break;
             }
         }
     }
