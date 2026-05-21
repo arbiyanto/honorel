@@ -47,17 +47,17 @@ describe('CSRF Middleware', () => {
         expect(json.csrfToken.length).toBeGreaterThan(0);
     });
 
-    test('POST without CSRF token returns 403', async () => {
+    test('POST without CSRF token returns 419', async () => {
         const app = createApp();
         const res = await app.request('/protected', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ data: 'test' }),
         });
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(419);
 
         const json = await res.json();
-        expect(json.error).toContain('CSRF');
+        expect(json.error).toContain('expired or missing');
     });
 
     test('POST with valid CSRF token passes', async () => {
@@ -108,5 +108,44 @@ describe('CSRF Middleware', () => {
             body: JSON.stringify({ data: 'test' }),
         });
         expect(res.status).toBe(200);
+    });
+
+    test('POST slides CSRF token expiry on successful validation', async () => {
+        const app = createApp();
+
+        // Get initial token
+        const tokenRes = await app.request('/csrf-token');
+        const { csrfToken } = await tokenRes.json();
+
+        // Make POST with valid token
+        const res = await app.request('/protected', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'Cookie': `csrf_token=${csrfToken}`,
+            },
+            body: JSON.stringify({ data: 'test' }),
+        });
+        expect(res.status).toBe(200);
+
+        // Check that the same token was rewritten (sliding expiry)
+        const setCookie = res.headers.get('set-cookie');
+        expect(setCookie).toContain('csrf_token=');
+        expect(setCookie).toContain(csrfToken); // Same token, refreshed maxAge
+    });
+
+    test('POST returns 419 when token is missing', async () => {
+        const app = createApp();
+
+        const res = await app.request('/protected', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ data: 'test' }),
+        });
+        expect(res.status).toBe(419);
+
+        const json = await res.json();
+        expect(json.error).toContain('expired or missing');
     });
 });
