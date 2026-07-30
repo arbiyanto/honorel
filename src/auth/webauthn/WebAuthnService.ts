@@ -62,6 +62,10 @@ export class WebAuthnService {
             counter: number;
             transports?: string[];
         };
+        // Passwordless primary login MUST require user verification (biometric/PIN),
+        // since there is no password gate. The 2FA flow leaves this at its default
+        // (false) to preserve existing behavior.
+        requireUserVerification?: boolean;
     }) {
         return verifyAuthenticationResponse({
             response: params.response,
@@ -69,6 +73,7 @@ export class WebAuthnService {
             expectedOrigin: this.config.expectedOrigins,
             expectedRPID: this.config.rpID,
             credential: params.credential,
+            requireUserVerification: params.requireUserVerification ?? false,
         });
     }
 }
