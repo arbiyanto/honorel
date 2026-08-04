@@ -45,11 +45,15 @@ export class WebAuthnService {
 
     async generateAuthenticationOptions(params?: {
         allowCredentials?: Array<{ id: string; transports?: string[] }>;
+        // Passwordless primary login must request 'required' so the authenticator
+        // asserts flags.uv (biometric/PIN). The 2FA flow leaves this at the
+        // default 'preferred' to preserve existing behavior.
+        userVerification?: 'preferred' | 'required' | 'discouraged';
     }) {
         return generateAuthenticationOptions({
             rpID: this.config.rpID,
             allowCredentials: params?.allowCredentials,
-            userVerification: 'preferred',
+            userVerification: params?.userVerification ?? 'preferred',
         });
     }
 
