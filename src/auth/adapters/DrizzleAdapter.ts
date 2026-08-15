@@ -209,7 +209,7 @@ export class DrizzleAuthAdapter implements AuthDatabaseAdapter {
             }) as any);
     }
 
-    async findEmailVerification(email: string, tokenHash: string): Promise<{ email: string } | null> {
+    async findEmailVerification(email: string, tokenHash: string): Promise<{ email: string; createdAt?: Date | string | null } | null> {
         const rows = await (this.db.select().from(this.schema.emailVerifications)
             .where(and(eq(this.schema.emailVerifications.email, email), eq(this.schema.emailVerifications.tokenHash, tokenHash))) as any);
         return rows?.[0] || null;

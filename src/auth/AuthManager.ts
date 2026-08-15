@@ -412,6 +412,17 @@ export class AuthManager {
             return false;
         }
 
+        // Verification links expire after 24 hours — a leaked old link must
+        // not stay valid forever (password resets already expire in 1 hour).
+        const createdAt = verification.createdAt
+            ? new Date(verification.createdAt).getTime()
+            : null;
+        const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+        if (createdAt !== null && Date.now() - createdAt > EMAIL_VERIFICATION_TTL_MS) {
+            await db.deleteEmailVerification(email);
+            return false;
+        }
+
         await db.markEmailVerified(email);
         await db.deleteEmailVerification(email);
 
