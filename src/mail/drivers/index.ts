@@ -14,6 +14,12 @@ export interface MailMessage {
     replyTo?: string;
     cc?: string | string[];
     bcc?: string | string[];
+    /**
+     * Custom SMTP headers (e.g. List-Unsubscribe, List-Unsubscribe-Post).
+     * Required by Gmail/Yahoo bulk-sender rules. SES needs a raw-MIME send
+     * to carry these (see SesDriver); SMTP and Resend support them natively.
+     */
+    headers?: Record<string, string>;
 }
 
 export interface MailResult {
@@ -75,6 +81,7 @@ export class ResendDriver implements MailDriver {
                     reply_to: message.replyTo,
                     cc: message.cc,
                     bcc: message.bcc,
+                    headers: message.headers,
                 }),
             });
 

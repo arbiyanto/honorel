@@ -41,6 +41,7 @@ export class SmtpDriver implements MailDriver {
                 replyTo: message.replyTo,
                 cc: message.cc,
                 bcc: message.bcc,
+                headers: message.headers,
             });
 
             return {
