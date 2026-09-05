@@ -1,6 +1,6 @@
 # Honorel
 
-A Laravel/Symfony-inspired framework for Hono + Bun for personal use.
+A Laravel/Symfony-inspired framework for Hono + Bun. Mainly used for Lunafic.ai
 
 ## Features
 
