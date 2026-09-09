@@ -107,3 +107,4 @@ export class MemoryQueueDriver implements QueueDriver {
 }
 
 export { RedisQueueDriver, createRedisQueue } from './RedisDriver';
+export { IoredisQueueDriver, createIoredisQueue } from './IoredisQueueDriver';

@@ -17,6 +17,23 @@ interface RedisJob {
     visibleAt: number;
 }
 
+/**
+ * Normalize a zset member to its original JSON string.
+ *
+ * The Upstash REST SDK auto-deserializes members: a job stored via
+ * JSON.stringify comes back as a parsed object. JSON key order survives the
+ * round-trip, so re-stringifying reproduces the exact stored member (needed
+ * for zrem) and the parsed form is used directly. Without this, pop() crashes
+ * on JSON.parse(object) — the 2026-09-09 400k-job backlog root cause.
+ */
+export function memberToString(member: unknown): string {
+    return typeof member === 'string' ? member : JSON.stringify(member);
+}
+
+export function memberToJob(member: unknown): RedisJob {
+    return typeof member === 'string' ? JSON.parse(member) : (member as RedisJob);
+}
+
 export class RedisQueueDriver implements QueueDriver {
     private redis: Redis;
     private queueKey: string;
@@ -79,8 +96,8 @@ export class RedisQueueDriver implements QueueDriver {
             return null;
         }
 
-        const jobStr = results[0];
-        const job: RedisJob = JSON.parse(jobStr);
+        const jobStr = memberToString(results[0]);
+        const job: RedisJob = memberToJob(results[0]);
 
         // Remove from queue atomically
         const removed = await this.redis.zrem(this.queueKey, jobStr);
@@ -117,9 +134,9 @@ export class RedisQueueDriver implements QueueDriver {
         // Remove from processing set
         const members = await this.redis.zrange<string[]>(this.processingKey, 0, -1);
         for (const member of members) {
-            const job = JSON.parse(member);
+            const job = memberToJob(member);
             if (job.id === jobId) {
-                await this.redis.zrem(this.processingKey, member);
+                await this.redis.zrem(this.processingKey, memberToString(member));
                 break;
             }
         }
@@ -129,9 +146,9 @@ export class RedisQueueDriver implements QueueDriver {
         const members = await this.redis.zrange<string[]>(this.processingKey, 0, -1);
 
         for (const member of members) {
-            const job: RedisJob = JSON.parse(member);
+            const job: RedisJob = memberToJob(member);
             if (job.id === jobId) {
-                await this.redis.zrem(this.processingKey, member);
+                await this.redis.zrem(this.processingKey, memberToString(member));
 
                 // If under max attempts, re-queue with backoff
                 if (job.attempts < job.maxAttempts) {
@@ -156,9 +173,9 @@ export class RedisQueueDriver implements QueueDriver {
         const members = await this.redis.zrange<string[]>(this.processingKey, 0, -1);
 
         for (const member of members) {
-            const job: RedisJob = JSON.parse(member);
+            const job: RedisJob = memberToJob(member);
             if (job.id === jobId) {
-                await this.redis.zrem(this.processingKey, member);
+                await this.redis.zrem(this.processingKey, memberToString(member));
                 job.visibleAt = Date.now();
 
                 await this.redis.zadd(this.queueKey, {
@@ -195,8 +212,9 @@ export class RedisQueueDriver implements QueueDriver {
         );
 
         let reclaimed = 0;
-        for (const jobStr of staleJobs) {
-            const job: RedisJob = JSON.parse(jobStr);
+        for (const jobStrRaw of staleJobs) {
+            const jobStr = memberToString(jobStrRaw);
+            const job: RedisJob = memberToJob(jobStrRaw);
 
             // Remove from processing
             await this.redis.zrem(this.processingKey, jobStr);
@@ -205,7 +223,7 @@ export class RedisQueueDriver implements QueueDriver {
             job.visibleAt = now;
             await this.redis.zadd(this.queueKey, {
                 score: now,
-                member: JSON.stringify(job),
+                member: jobStr,
             });
 
             reclaimed++;
